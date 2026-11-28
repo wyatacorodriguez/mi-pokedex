@@ -94,7 +94,7 @@ label.field{display:block;font-size:13px;font-weight:650;margin:10px 0 5px}
 </section>
 <section id="appPanel" class="hidden">
 <div class="panel">
-<div class="row"><div><strong>Mi progreso</strong><div class="small muted" id="userEmail"></div></div><div class="row"><span id="syncStatus" class="small muted">Conectando...</span><button id="openAdminPanel" class="secondary hidden" type="button">Administración ↗</button><button id="importSaveButton" class="secondary" type="button">Importar partida .sav</button><button id="clearCapturesButton" class="danger-button" type="button">Limpiar capturas</button><input id="saveFileInput" type="file" accept=".sav,application/octet-stream" class="hidden"><button id="signOut" class="secondary">Cerrar sesión</button></div></div>
+<div class="row"><div><strong>Mi progreso</strong><div class="small muted" id="userEmail"></div></div><div class="row"><span id="syncStatus" class="small muted">Conectando...</span><button id="openAdminPanel" class="secondary hidden" type="button">Administración ↗</button><button id="importSaveButton" class="secondary" type="button">Importar partida .sav</button><button id="clearCapturesButton" class="danger-button" type="button">Limpiar todo</button><input id="saveFileInput" type="file" accept=".sav,application/octet-stream" class="hidden"><button id="signOut" class="secondary">Cerrar sesión</button></div></div>
 <div class="stats" style="margin:14px 0 10px;grid-template-columns:repeat(4,minmax(0,1fr))">
 <div class="stat"><strong id="total">386</strong><span class="small muted">Total</span></div>
 <div class="stat"><strong id="seen">0</strong><span class="small muted">Vistos</span></div>
@@ -370,16 +370,22 @@ $('openAdminPanel').onclick=()=>{window.location.href='admin.html'};
 $('importSaveButton').onclick=()=>$('saveFileInput').click();
 $('clearCapturesButton').onclick=async()=>{
  if(!user)return;
- const count=caught.size;
- if(!count){message('Tu colección ya está vacía.');return}
- const confirmed=window.confirm('¿Seguro que deseas borrar las '+count+' capturas de tu cuenta? Esta acción no se puede deshacer. No eliminará los 386 Pokémon de la Pokédex ni afectará a otras cuentas.');
+ const captureCount=caught.size;
+ const seenCount=seen.size;
+ if(!captureCount&&!seenCount){message('Tu colección ya está completamente vacía.');return}
+ const confirmed=window.confirm('¿Seguro que deseas borrar TODOS tus registros de Pokémon vistos y capturados? Se eliminarán '+seenCount+' vistos y '+captureCount+' capturados de tu cuenta. Esta acción no se puede deshacer. No eliminará los 386 Pokémon de la Pokédex ni afectará a otras cuentas.');
  if(!confirmed)return;
- const button=$('clearCapturesButton');button.disabled=true;setSync('Limpiando capturas...');
+ const button=$('clearCapturesButton');button.disabled=true;setSync('Limpiando vistos y capturas...');
  try{
-  const {error}=await supabaseClient.from('pokemon_captures').delete().eq('user_id',user.id);
-  if(error)throw error;
-  caught.clear();render();setSync('✓ Sincronizado');message('Colección limpiada. Se eliminaron todas tus capturas; la lista de 386 Pokémon sigue intacta.');
- }catch(e){setSync('Error al limpiar');message('No se pudieron eliminar las capturas: '+e.message)}
+  const [capturesResult,seenResult]=await Promise.all([
+   supabaseClient.from('pokemon_captures').delete().eq('user_id',user.id),
+   supabaseClient.from('pokemon_seen').delete().eq('user_id',user.id)
+  ]);
+  if(capturesResult.error)throw capturesResult.error;
+  if(seenResult.error)throw seenResult.error;
+  caught.clear();seen.clear();render();setSync('✓ Sincronizado');
+  message('¡Pokédex personal limpiada! Se eliminaron todos tus registros de vistos y capturados. Los 386 Pokémon siguen intactos.');
+ }catch(e){setSync('Error al limpiar');message('No se pudieron limpiar todos los registros: '+e.message+'. Revisa la conexión y vuelve a intentarlo.')}
  finally{button.disabled=false}
 };
 $('saveFileInput').onchange=async()=>{const file=$('saveFileInput').files?.[0];if(!file)return;try{await importSaveFile(file)}catch(e){setSync('Error al importar');message('No se pudo importar la partida: '+e.message)}finally{$('saveFileInput').value=''}};
