@@ -264,8 +264,12 @@ function showLoginForm(){
 async function init(){
  if(!readyConfig()){authMessage('Configura SUPABASE_URL y SUPABASE_ANON_KEY.');$('signIn').disabled=true;$('forgotPassword').disabled=true;return}
  if(!window.supabase){authMessage('No se pudo cargar Supabase. Revisa tu conexión.');return}
-const linkType = new URLSearchParams(window.location.hash.substring(1)).get('type') || new URLSearchParams(window.location.search).get('type');
-recoveryMode = ['recovery', 'invite'].includes(linkType); supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+const urlParams = new URLSearchParams(window.location.search);
+ const hashParams = new URLSearchParams(window.location.hash.substring(1));
+ const linkType = hashParams.get('type') || urlParams.get('type');
+ const hasAuthCode = urlParams.has('code');
+ recoveryMode = ['recovery', 'invite'].includes(linkType) || hasAuthCode;
+ supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
  supabaseClient.auth.onAuthStateChange((event,s)=>{
   if(event==='PASSWORD_RECOVERY'){showRecoveryForm();return}
   if(recoveryMode)return;
