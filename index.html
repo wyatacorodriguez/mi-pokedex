@@ -107,7 +107,7 @@ label.field{display:block;font-size:13px;font-weight:650;margin:10px 0 5px}
 <div class="panel">
 <strong>Generación</strong>
 <div class="genlist" id="generations">
-<button class="chip active" data-gen="all">Todos · 386</button><button class="chip" data-gen="1">Kanto · 151</button><button class="chip" data-gen="2">Johto · 100</button><button class="chip" data-gen="3">Hoenn · 135</button>
+<button class="chip" data-gen="1">Kanto · 151</button><button class="chip" data-gen="2">Johto · 100</button><button class="chip" data-gen="3">Hoenn · 135</button>
 </div>
 <div class="toolbar"><input id="search" type="search" placeholder="Buscar por nombre o número..."><button id="clear" class="secondary">Limpiar</button></div>
 <div class="row small" style="margin-top:10px"><span id="showing" class="muted">Cargando Pokémon...</span></div>
@@ -426,7 +426,11 @@ $('saveNewPassword').onclick=async()=>{
 };
 $('signOut').onclick=async()=>{if(channel)await supabaseClient.removeChannel(channel);await supabaseClient.auth.signOut();user=null;isAdmin=false;caught.clear();seen.clear()};
 $('search').oninput=render;$('clear').onclick=()=>{$('search').value='';render()};
-document.querySelectorAll('[data-gen]').forEach(b=>b.onclick=()=>{generation=b.dataset.gen;document.querySelectorAll('[data-gen]').forEach(x=>x.classList.toggle('active',x===b));render()});
+document.querySelectorAll('[data-gen]').forEach(b=>b.onclick=()=>{
+ generation=(generation===b.dataset.gen?'all':b.dataset.gen);
+ document.querySelectorAll('[data-gen]').forEach(x=>x.classList.toggle('active',generation===x.dataset.gen));
+ render();
+});
 document.querySelectorAll('[data-status]').forEach(b=>b.onclick=()=>{statusFilter=b.dataset.status;document.querySelectorAll('[data-status]').forEach(x=>x.classList.toggle('active',x===b));render()});
 init();
 </script>
