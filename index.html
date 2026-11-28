@@ -95,12 +95,14 @@ label.field{display:block;font-size:13px;font-weight:650;margin:10px 0 5px}
 <section id="appPanel" class="hidden">
 <div class="panel">
 <div class="row"><div><strong>Mi progreso</strong><div class="small muted" id="userEmail"></div></div><div class="row"><span id="syncStatus" class="small muted">Conectando...</span><button id="openAdminPanel" class="secondary hidden" type="button">Administración ↗</button><button id="importSaveButton" class="secondary" type="button">Importar partida .sav</button><button id="clearCapturesButton" class="danger-button" type="button">Limpiar capturas</button><input id="saveFileInput" type="file" accept=".sav,application/octet-stream" class="hidden"><button id="signOut" class="secondary">Cerrar sesión</button></div></div>
-<div class="stats" style="margin:14px 0 10px">
+<div class="stats" style="margin:14px 0 10px;grid-template-columns:repeat(4,minmax(0,1fr))">
 <div class="stat"><strong id="total">386</strong><span class="small muted">Total</span></div>
-<div class="stat"><strong id="caught">0</strong><span class="small muted">Atrapados</span></div>
-<div class="stat"><strong id="missing">386</strong><span class="small muted">Sin capturar</span></div>
+<div class="stat"><strong id="seen">0</strong><span class="small muted">Vistos</span></div>
+<div class="stat"><strong id="caught">0</strong><span class="small muted">Capturados</span></div>
+<div class="stat"><strong id="unseen">386</strong><span class="small muted">Nunca vistos</span></div>
 </div>
-<div class="row small"><span>Progreso de captura</span><strong id="pct">0%</strong></div><div class="progress"><div id="progress"></div></div>
+<div class="row small"><span>Progreso de descubrimiento</span><strong id="seenPct">0%</strong></div><div class="progress"><div id="seenProgress"></div></div>
+<div class="row small" style="margin-top:8px"><span>Progreso de captura</span><strong id="pct">0%</strong></div><div class="progress"><div id="progress"></div></div>
 </div>
 <div class="panel">
 <strong>Generación</strong>
@@ -109,14 +111,20 @@ label.field{display:block;font-size:13px;font-weight:650;margin:10px 0 5px}
 </div>
 <div class="toolbar"><input id="search" type="search" placeholder="Buscar por nombre o número..."><button id="clear" class="secondary">Limpiar</button></div>
 <div class="row small" style="margin-top:10px"><span id="showing" class="muted">Cargando Pokémon...</span></div>
+<div class="filters" id="statusFilters" aria-label="Filtrar por estado">
+<button class="chip active" type="button" data-status="all">Todos</button>
+<button class="chip" type="button" data-status="caught">Capturados</button>
+<button class="chip" type="button" data-status="seen">Vistos sin capturar</button>
+<button class="chip" type="button" data-status="unseen">Nunca vistos</button>
+</div>
 </div>
 <div id="message" aria-live="polite" class="muted">Cargando Pokédex...</div>
 <div class="columns">
-<div class="list-panel"><div class="list-heading"><span>POKÉMON · MARCAR</span><span class="count" id="masterCount">386</span></div><div id="masterList" class="pokemon-list"></div></div>
-<div class="list-panel"><div class="list-heading"><span>ATRAPADOS</span><span class="count" id="caughtCount">0</span></div><div id="caughtList" class="pokemon-list"></div></div>
-<div class="list-panel"><div class="list-heading"><span>SIN CAPTURAR</span><span class="count" id="missingCount">386</span></div><div id="missingList" class="pokemon-list"></div></div>
+<div class="list-panel"><div class="list-heading"><span id="masterHeading">POKÉMON · TODOS</span><span class="count" id="masterCount">386</span></div><div id="masterList" class="pokemon-list"></div></div>
+<div class="list-panel"><div class="list-heading"><span>CAPTURADOS</span><span class="count" id="caughtCount">0</span></div><div id="caughtList" class="pokemon-list"></div></div>
+<div class="list-panel"><div class="list-heading"><span>VISTOS SIN CAPTURAR</span><span class="count" id="seenOnlyCount">0</span></div><div id="seenOnlyList" class="pokemon-list"></div></div>
 </div>
-<p class="small muted">Marca o desmarca en la primera columna. Las otras dos listas se actualizan automáticamente y tus cambios se guardan en tu cuenta para sincronizar tus dispositivos. Pulsa el nombre de cualquier Pokémon para abrir su ficha.</p>
+<p class="small muted">Marca o desmarca en la primera columna para registrar capturas. Los filtros separan capturados, vistos sin capturar y nunca vistos. Los cambios se guardan en tu cuenta para sincronizar tus dispositivos. Pulsa el nombre de cualquier Pokémon para abrir su ficha.</p>
 </section>
 </main>
 <script>
@@ -124,7 +132,7 @@ const SUPABASE_URL = "https://ksnhiydfinoakatlmlnx.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_RNRTQk9GW4AG7GPuhiWIVg_589mxVrd";
 const $ = id => document.getElementById(id);
 const ranges={1:[1,151],2:[152,251],3:[252,386]};
-let supabaseClient=null,user=null,all=[],caught=new Set(),generation='all',channel=null,recoveryMode=false,isAdmin=false;
+let supabaseClient=null,user=null,all=[],caught=new Set(),seen=new Set(),generation='all',statusFilter='all',channel=null,recoveryMode=false,isAdmin=false;
 function message(t){$('message').textContent=t}
 function authMessage(t){$('authMessage').textContent=t}
 function setSync(t){$('syncStatus').textContent=t}
@@ -136,11 +144,12 @@ function selected(){
  return all.filter(p=>(generation==='all'||(p.id>=ranges[generation][0]&&p.id<=ranges[generation][1]))&&(!q||p.name.includes(q)||String(p.id).padStart(3,'0').includes(q)));
 }
 function stats(){
- const n=caught.size;
- $('caught').textContent=n;$('missing').textContent=386-n;
- $('caughtCount').textContent=n;$('missingCount').textContent=386-n;
+ const n=caught.size,v=seen.size;
+ $('total').textContent=386;$('seen').textContent=v;$('caught').textContent=n;$('unseen').textContent=386-v;
  $('pct').textContent=(n/386*100).toFixed(1)+'%';$('progress').style.width=(n/386*100)+'%';
+ $('seenPct').textContent=(v/386*100).toFixed(1)+'%';$('seenProgress').style.width=(v/386*100)+'%';
 }
+
 function makeRow(p,withCheck){
  const done=caught.has(p.id),row=document.createElement('div');row.className='pokemon-row';
  const num=document.createElement('span');num.className='pokemon-number';num.textContent='#'+String(p.id).padStart(3,'0');
@@ -159,17 +168,24 @@ function fillList(id,items,withCheck,emptyText){
  items.forEach(p=>el.append(makeRow(p,withCheck)));
 }
 function render(){
- stats();const data=selected(),got=data.filter(p=>caught.has(p.id)),left=data.filter(p=>!caught.has(p.id));
- $('showing').textContent=data.length+' Pokémon en esta selección';
- $('masterCount').textContent=data.length;$('caughtCount').textContent=got.length;$('missingCount').textContent=left.length;
- fillList('masterList',data,true,'No hay Pokémon en esta selección.');
- fillList('caughtList',got,false,'Todavía no has atrapado ninguno.');
- fillList('missingList',left,false,'¡Has completado esta selección!');
+ stats();const data=selected(),got=data.filter(p=>caught.has(p.id)),seenOnly=data.filter(p=>seen.has(p.id)&&!caught.has(p.id));
+ let visible=data;
+ if(statusFilter==='caught')visible=data.filter(p=>caught.has(p.id));
+ else if(statusFilter==='seen')visible=data.filter(p=>seen.has(p.id)&&!caught.has(p.id));
+ else if(statusFilter==='unseen')visible=data.filter(p=>!seen.has(p.id));
+ const labels={all:'POKÉMON · TODOS',caught:'POKÉMON · CAPTURADOS',seen:'POKÉMON · VISTOS SIN CAPTURAR',unseen:'POKÉMON · NUNCA VISTOS'};
+ $('masterHeading').textContent=labels[statusFilter];
+ $('showing').textContent=visible.length+' Pokémon en esta selección';
+ $('masterCount').textContent=visible.length;$('caughtCount').textContent=got.length;$('seenOnlyCount').textContent=seenOnly.length;
+ fillList('masterList',visible,true,'No hay Pokémon en este filtro.');
+ fillList('caughtList',got,false,'Todavía no has capturado ninguno.');
+ fillList('seenOnlyList',seenOnly,false,'Todavía no tienes Pokémon vistos sin capturar.');
 }
+
 async function toggle(id,checked){
  setSync('Guardando...');
  try{
-  if(checked){const {error}=await supabaseClient.from('pokemon_captures').upsert({user_id:user.id,pokemon_id:id},{onConflict:'user_id,pokemon_id'});if(error)throw error;caught.add(id)}
+  if(checked){const {error}=await supabaseClient.from('pokemon_captures').upsert({user_id:user.id,pokemon_id:id},{onConflict:'user_id,pokemon_id'});if(error)throw error;const seenResult=await supabaseClient.from('pokemon_seen').upsert({user_id:user.id,pokemon_id:id},{onConflict:'user_id,pokemon_id'});if(seenResult.error)throw seenResult.error;caught.add(id);seen.add(id)}
   else{const {error}=await supabaseClient.from('pokemon_captures').delete().eq('user_id',user.id).eq('pokemon_id',id);if(error)throw error;caught.delete(id)}
   setSync('✓ Sincronizado');render();
  }catch(e){setSync('Error al guardar');message('No se pudo guardar el cambio: '+e.message);render()}
@@ -205,35 +221,59 @@ function readFireRedSave(buffer){
   if(delta!==0&&delta<0x80000000)active=candidate;
  }
  const saveBlock2=active.sections[0];
- // SaveBlock2 + 0x18 = Pokédex; owned flags begin at Pokédex + 0x10.
- const owned=saveBlock2.subarray(0x28,0x28+52),pokemonIds=[];
- for(let id=1;id<=386;id++)if(owned[(id-1)>>3]&(1<<((id-1)&7)))pokemonIds.push(id);
- return {pokemonIds,counter:active.counter};
+ // SaveBlock2 + 0x18 = Pokédex. The first 52 bytes are owned flags,
+ // followed by 52 bytes of seen flags (Gen III Pokédex bit arrays).
+ const owned=saveBlock2.subarray(0x28,0x28+52);
+ const seenFlags=saveBlock2.subarray(0x28+52,0x28+104);
+ const pokemonIds=[],seenIds=[];
+ for(let id=1;id<=386;id++){
+  const mask=1<<((id-1)&7),index=(id-1)>>3;
+  if(owned[index]&mask)pokemonIds.push(id);
+  if(seenFlags[index]&mask)seenIds.push(id);
+ }
+ // Every owned Pokémon is necessarily considered seen in the web collection.
+ const seenSet=new Set([...seenIds,...pokemonIds]);
+ return {pokemonIds,seenIds:[...seenSet],counter:active.counter};
 }
 async function importSaveFile(file){
  if(!user)throw new Error('Primero inicia sesión en tu Pokédex.');
  setSync('Leyendo partida...');
  const parsed=readFireRedSave(await file.arrayBuffer());
- if(!parsed.pokemonIds.length)throw new Error('La partida no registra Pokémon capturados en la Pokédex.');
- const rows=parsed.pokemonIds.map(pokemon_id=>({user_id:user.id,pokemon_id}));
- for(let i=0;i<rows.length;i+=50){
-  const {error}=await supabaseClient.from('pokemon_captures').upsert(rows.slice(i,i+50),{onConflict:'user_id,pokemon_id'});
+ if(!parsed.pokemonIds.length&&!parsed.seenIds.length)throw new Error('La partida no registra Pokémon vistos ni capturados.');
+ const captureRows=parsed.pokemonIds.map(pokemon_id=>({user_id:user.id,pokemon_id}));
+ const seenRows=parsed.seenIds.map(pokemon_id=>({user_id:user.id,pokemon_id}));
+ for(let i=0;i<seenRows.length;i+=50){
+  const {error}=await supabaseClient.from('pokemon_seen').upsert(seenRows.slice(i,i+50),{onConflict:'user_id,pokemon_id'});
   if(error)throw error;
  }
- parsed.pokemonIds.forEach(id=>caught.add(id));
+ for(let i=0;i<captureRows.length;i+=50){
+  const {error}=await supabaseClient.from('pokemon_captures').upsert(captureRows.slice(i,i+50),{onConflict:'user_id,pokemon_id'});
+  if(error)throw error;
+ }
+ parsed.seenIds.forEach(id=>seen.add(id));parsed.pokemonIds.forEach(id=>{caught.add(id);seen.add(id)});
  render();setSync('✓ Partida importada');
- message('Importación completada: '+parsed.pokemonIds.length+' Pokémon de tu partida se añadieron a tu colección. Tus capturas anteriores se conservaron.');
+ message('Partida importada: '+parsed.seenIds.length+' Pokémon vistos y '+parsed.pokemonIds.length+' capturados. Tus registros anteriores se conservaron.');
 }
+
 async function loadCaptures(){
  setSync('Sincronizando...');
- const {data,error}=await supabaseClient.from('pokemon_captures').select('pokemon_id');
- if(error)throw error;caught=new Set(data.map(x=>x.pokemon_id));setSync('✓ Sincronizado');render();
+ const [{data:captureData,error:captureError},{data:seenData,error:seenError}]=await Promise.all([
+  supabaseClient.from('pokemon_captures').select('pokemon_id'),
+  supabaseClient.from('pokemon_seen').select('pokemon_id')
+ ]);
+ if(captureError)throw captureError;if(seenError)throw seenError;
+ caught=new Set(captureData.map(x=>x.pokemon_id));seen=new Set(seenData.map(x=>x.pokemon_id));
+ caught.forEach(id=>seen.add(id));setSync('✓ Sincronizado');render();
 }
 function subscribe(){
  if(channel)supabaseClient.removeChannel(channel);
- channel=supabaseClient.channel('my-pokemon-captures').on('postgres_changes',{event:'*',schema:'public',table:'pokemon_captures',filter:'user_id=eq.'+user.id},payload=>{
-  if(payload.eventType==='INSERT')caught.add(payload.new.pokemon_id);
+ channel=supabaseClient.channel('my-pokemon-progress').on('postgres_changes',{event:'*',schema:'public',table:'pokemon_captures',filter:'user_id=eq.'+user.id},payload=>{
+  if(payload.eventType==='INSERT'){caught.add(payload.new.pokemon_id);seen.add(payload.new.pokemon_id)}
   if(payload.eventType==='DELETE')caught.delete(payload.old.pokemon_id);
+  render();setSync('✓ Actualizado');
+ }).on('postgres_changes',{event:'*',schema:'public',table:'pokemon_seen',filter:'user_id=eq.'+user.id},payload=>{
+  if(payload.eventType==='INSERT')seen.add(payload.new.pokemon_id);
+  if(payload.eventType==='DELETE')seen.delete(payload.old.pokemon_id);
   render();setSync('✓ Actualizado');
  }).subscribe();
 }
@@ -378,9 +418,10 @@ $('saveNewPassword').onclick=async()=>{
  showLoginForm();
  authMessage('¡Contraseña actualizada! Ya puedes iniciar sesión con tu nueva contraseña.');
 };
-$('signOut').onclick=async()=>{if(channel)await supabaseClient.removeChannel(channel);await supabaseClient.auth.signOut();user=null;isAdmin=false;caught.clear()};
+$('signOut').onclick=async()=>{if(channel)await supabaseClient.removeChannel(channel);await supabaseClient.auth.signOut();user=null;isAdmin=false;caught.clear();seen.clear()};
 $('search').oninput=render;$('clear').onclick=()=>{$('search').value='';render()};
 document.querySelectorAll('[data-gen]').forEach(b=>b.onclick=()=>{generation=b.dataset.gen;document.querySelectorAll('[data-gen]').forEach(x=>x.classList.toggle('active',x===b));render()});
+document.querySelectorAll('[data-status]').forEach(b=>b.onclick=()=>{statusFilter=b.dataset.status;document.querySelectorAll('[data-status]').forEach(x=>x.classList.toggle('active',x===b));render()});
 init();
 </script>
 </body></html>
