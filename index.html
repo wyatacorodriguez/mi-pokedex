@@ -410,11 +410,43 @@ function renderRegisteredUsers(){
   else{
    const actions=document.createElement('div');actions.className='user-actions';
    const toggle=document.createElement('button');toggle.type='button';toggle.className=u.suspended?'success-button':'danger-button';toggle.textContent=u.suspended?'Reactivar acceso':'Suspender acceso';toggle.onclick=()=>changeUserStatus(u.id,u.username,u.suspended?'activate':'suspend');
-   actions.append(toggle);card.append(actions);
+   const remove=document.createElement('button');remove.type='button';remove.className='danger-button';remove.textContent='Eliminar usuario';remove.onclick=()=>deleteRegisteredUser(u);
+   actions.append(toggle,remove);card.append(actions);
   }
   list.append(card);
  });
 }
+
+async function deleteRegisteredUser(u){
+  if(u.is_admin){
+    $('usersMessage').textContent='Las cuentas administradoras están protegidas.';
+    return;
+  }
+
+  const identity=(u.username||'este usuario')+' ('+(u.email||'sin correo')+')';
+  const confirmed=confirm(
+    'ATENCIÓN: esta acción es permanente.\n\n'+
+    'Se eliminará la cuenta de '+identity+', sus Pokémon capturados, su perfil y las solicitudes de registro asociadas.\n\n'+
+    '¿Deseas continuar?'
+  );
+  if(!confirmed)return;
+
+  $('usersMessage').textContent='Eliminando cuenta...';
+  const buttons=$('registeredUsersList').querySelectorAll('button');
+  buttons.forEach(b=>b.disabled=true);
+
+  try{
+    const result=await callUserManagement({action:'delete',user_id:u.id});
+    $('usersMessage').textContent=result.message||'Usuario eliminado correctamente.';
+    await loadRegisteredUsers();
+    await loadRequests();
+  }catch(e){
+    $('usersMessage').textContent='No se pudo completar la eliminación: '+(e.message||'Error desconocido')+
+      '. Si la función indica que la cuenta ya fue eliminada pero faltó limpiar datos, será necesario revisar esos registros.';
+    buttons.forEach(b=>b.disabled=false);
+  }
+}
+
 async function changeUserStatus(userId,username,action){
  const verb=action==='suspend'?'suspender':'reactivar';
  if(!confirm(`¿Confirmas que deseas ${verb} el acceso de ${username}?`))return;
