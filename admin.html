@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#b9363e">
-<title>Mi Pokédex · Pokémon Rojo Fuego</title>
+<title>Administración · Mi Pokédex</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
+
 :root{font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#222;background:#f5f5f5}
 *{box-sizing:border-box}body{margin:0}button,input{font:inherit}button{cursor:pointer}
 header{background:linear-gradient(120deg,#a82d36,#e05242);color:white;padding:20px max(16px,calc((100% - 1250px)/2))}
@@ -59,262 +60,297 @@ label.field{display:block;font-size:13px;font-weight:650;margin:10px 0 5px}
 .modal h2{margin:0 0 5px;text-transform:capitalize}.modal-info{margin-top:15px;padding:12px;background:#f7f7f8;border-radius:12px;font-size:13px;color:#666}
 @media(max-width:850px){.columns{grid-template-columns:1fr 1fr}.list-panel:first-child{grid-column:1/-1}.pokemon-list{max-height:440px}}
 @media(max-width:570px){.columns{grid-template-columns:1fr}.list-panel:first-child{grid-column:auto}.toolbar{grid-template-columns:1fr}.stats strong{font-size:22px}main{padding:11px}.pokemon-list{max-height:360px}}
+
+.admin-header-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 </style>
 </head>
 <body>
 <header><div style="max-width:1050px;margin:auto">
 <div style="font-size:11px;letter-spacing:2px;font-weight:800">POKÉMON ROJO FUEGO</div>
-<h1>🔴 Mi Pokédex</h1><p>National Dex · 001–386 · Tu colección sincronizada</p>
+<h1>🛡️ Administración</h1><p>Panel privado de gestión de jugadores y solicitudes</p>
+<div class="admin-header-actions">
+<button id="backToPokedex" class="secondary" type="button">← Volver a la Pokédex</button>
+<button id="adminSignOut" class="secondary" type="button">Cerrar sesión</button>
+</div>
 </div></header>
 <main>
-<section id="authPanel" class="panel auth">
-<h2>Tu cuenta Pokédex</h2>
-<p class="muted small">Inicia sesión para consultar y sincronizar tus capturas desde todos tus dispositivos.</p>
-<label class="field" for="email">Correo electrónico</label><input id="email" type="email" autocomplete="email" placeholder="tu@correo.com">
-<label class="field" for="password">Contraseña</label><input id="password" type="password" autocomplete="current-password" placeholder="Mínimo 6 caracteres">
-<div class="auth-actions"><button id="signIn" class="primary" type="button">Iniciar sesión</button><button id="forgotPassword" class="secondary" type="button">Olvidé mi contraseña</button></div>
-<div id="authMessage" class="small muted" aria-live="polite"></div>
-<div class="auth-actions"><button id="showRequest" class="secondary" type="button">Solicitar una cuenta</button></div>
-</section>
-<section id="requestPanel" class="panel auth hidden">
-<h2>Solicitar acceso</h2>
-<p class="muted small">Completa tus datos. El administrador revisará tu solicitud antes de habilitar tu cuenta.</p>
-<label class="field" for="requestUsername">Nombre de usuario</label><input id="requestUsername" type="text" maxlength="24" autocomplete="username" placeholder="Ej. pikachu2026">
-<label class="field" for="requestEmail">Correo electrónico</label><input id="requestEmail" type="email" maxlength="254" autocomplete="email" placeholder="tu@correo.com">
-<div class="auth-actions"><button id="sendRequest" class="primary" type="button">Enviar solicitud</button><button id="backToLogin" class="secondary" type="button">Volver</button></div>
-<div id="requestMessage" class="small muted" aria-live="polite"></div>
-</section>
-<section id="resetPanel" class="panel auth hidden">
-<h2>Crear una contraseña nueva</h2>
-<p class="muted small">Escribe tu nueva contraseña para recuperar el acceso a tu cuenta Pokédex.</p>
-<label class="field" for="newPassword">Nueva contraseña</label><input id="newPassword" type="password" autocomplete="new-password" placeholder="Mínimo 6 caracteres">
-<label class="field" for="confirmNewPassword">Confirmar contraseña</label><input id="confirmNewPassword" type="password" autocomplete="new-password" placeholder="Repite tu nueva contraseña">
-<div class="auth-actions"><button id="saveNewPassword" class="primary" type="button">Guardar contraseña</button></div>
-<div id="resetMessage" class="small muted" aria-live="polite"></div>
-</section>
-<section id="appPanel" class="hidden">
-<div class="panel">
-<div class="row"><div><strong>Mi progreso</strong><div class="small muted" id="userEmail"></div></div><div class="row"><span id="syncStatus" class="small muted">Conectando...</span><a id="openAdminPanel" class="secondary hidden" href="admin.html" style="text-decoration:none;color:inherit;display:inline-block">Administración</a><button id="signOut" class="secondary">Cerrar sesión</button></div></div>
-<div class="stats" style="margin:14px 0 10px">
-<div class="stat"><strong id="total">386</strong><span class="small muted">Total</span></div>
-<div class="stat"><strong id="caught">0</strong><span class="small muted">Atrapados</span></div>
-<div class="stat"><strong id="missing">386</strong><span class="small muted">Sin capturar</span></div>
-</div>
-<div class="row small"><span>Progreso de captura</span><strong id="pct">0%</strong></div><div class="progress"><div id="progress"></div></div>
-</div>
-<div class="panel">
-<strong>Generación</strong>
-<div class="genlist" id="generations">
-<button class="chip active" data-gen="all">Todos · 386</button><button class="chip" data-gen="1">Kanto · 151</button><button class="chip" data-gen="2">Johto · 100</button><button class="chip" data-gen="3">Hoenn · 135</button>
-</div>
-<div class="toolbar"><input id="search" type="search" placeholder="Buscar por nombre o número..."><button id="clear" class="secondary">Limpiar</button></div>
-<div class="row small" style="margin-top:10px"><span id="showing" class="muted">Cargando Pokémon...</span></div>
-</div>
-<div id="message" aria-live="polite" class="muted">Cargando Pokédex...</div>
-<div class="columns">
-<div class="list-panel"><div class="list-heading"><span>POKÉMON · MARCAR</span><span class="count" id="masterCount">386</span></div><div id="masterList" class="pokemon-list"></div></div>
-<div class="list-panel"><div class="list-heading"><span>ATRAPADOS</span><span class="count" id="caughtCount">0</span></div><div id="caughtList" class="pokemon-list"></div></div>
-<div class="list-panel"><div class="list-heading"><span>SIN CAPTURAR</span><span class="count" id="missingCount">386</span></div><div id="missingList" class="pokemon-list"></div></div>
-</div>
-<p class="small muted">Marca o desmarca en la primera columna. Las otras dos listas se actualizan automáticamente y tus cambios se guardan en tu cuenta para sincronizar tus dispositivos. Pulsa el nombre de cualquier Pokémon para abrir su ficha.</p>
+<section id="adminPanel" class="panel">
+ <div class="row"><div><strong>Administración de Pokédex</strong><div class="small muted">Revisa las solicitudes de nuevos jugadores.</div></div><span id="adminBadge" class="status-pill">Administrador</span></div>
+ <div class="admin-summary" aria-label="Resumen de solicitudes">
+  <div class="admin-stat"><span class="small muted">Pendientes</span><strong id="adminPendingCount">—</strong></div>
+  <div class="admin-stat"><span class="small muted">Aprobadas</span><strong id="adminApprovedCount">—</strong></div>
+  <div class="admin-stat"><span class="small muted">Rechazadas</span><strong id="adminRejectedCount">—</strong></div>
+ </div>
+ <div class="row" style="margin-top:12px"><strong>Solicitudes y jugadores</strong><button id="refreshRequests" class="secondary" type="button">Actualizar lista</button></div>
+ <div class="admin-filters" id="adminFilters" aria-label="Filtrar solicitudes">
+  <button type="button" class="admin-filter active" data-admin-filter="all">Todas</button>
+  <button type="button" class="admin-filter" data-admin-filter="pending">Pendientes</button>
+  <button type="button" class="admin-filter" data-admin-filter="approved">Aprobadas</button>
+  <button type="button" class="admin-filter" data-admin-filter="rejected">Rechazadas</button>
+ </div>
+ <div id="adminMessage" class="small muted" aria-live="polite">Cargando solicitudes...</div>
+ <div id="requestList"></div>
+ <div class="admin-section-title"><strong>Usuarios registrados</strong><div class="small muted">Consulta las cuentas y administra el acceso de los jugadores.</div></div>
+ <div class="user-toolbar"><input id="userSearch" type="search" placeholder="Buscar por usuario o correo..."><button id="refreshUsers" class="secondary" type="button">Actualizar usuarios</button></div>
+ <div id="usersMessage" class="small muted" aria-live="polite">La lista de usuarios se cargará al entrar al panel.</div>
+ <div id="registeredUsersList"></div>
 </section>
 </main>
 <script>
+
 const SUPABASE_URL = "https://ksnhiydfinoakatlmlnx.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_RNRTQk9GW4AG7GPuhiWIVg_589mxVrd";
 const $ = id => document.getElementById(id);
-const ranges={1:[1,151],2:[152,251],3:[252,386]};
-let supabaseClient=null,user=null,all=[],caught=new Set(),generation='all',channel=null,recoveryMode=false,isAdmin=false;
-function message(t){$('message').textContent=t}
-function authMessage(t){$('authMessage').textContent=t}
-function setSync(t){$('syncStatus').textContent=t}
-function readyConfig(){return SUPABASE_URL.startsWith('https://')&&!SUPABASE_ANON_KEY.includes('PEGA_AQUI')}
-const kantoDetails = {"1":{"evolution":"Nivel 16","type":"Planta - Veneno"},"2":{"evolution":"Nivel 32","type":"Planta - Veneno"},"3":{"evolution":"No","type":"Planta - Veneno"},"4":{"evolution":"Nivel 16","type":"Fuego"},"5":{"evolution":"Nivel 36","type":"Fuego"},"6":{"evolution":"No","type":"Fuego - Volador"},"7":{"evolution":"Nivel 16","type":"Agua"},"8":{"evolution":"Nivel 36","type":"Agua"},"9":{"evolution":"No","type":"Agua"},"10":{"evolution":"Nivel 7","type":"Bicho"},"11":{"evolution":"Nivel 10","type":"Bicho"},"12":{"evolution":"No","type":"Bicho - Volador"},"13":{"evolution":"Nivel 7","type":"Bicho - Veneno"},"14":{"evolution":"Nivel 10","type":"Bicho - Veneno"},"15":{"evolution":"No","type":"Bicho - Veneno"},"16":{"evolution":"Nivel 18","type":"Normal - Volador"},"17":{"evolution":"Nivel 36","type":"Normal - Volador"},"18":{"evolution":"No","type":"Normal - Volador"},"19":{"evolution":"Nivel 20","type":"Normal"},"20":{"evolution":"No","type":"Normal"},"21":{"evolution":"Nivel 20","type":"Normal - Volador"},"22":{"evolution":"No","type":"Normal - Volador"},"23":{"evolution":"Nivel 22","type":"Veneno"},"24":{"evolution":"No","type":"Veneno"},"25":{"evolution":"Piedra Trueno","type":"Eléctrico"},"26":{"evolution":"No","type":"Eléctrico"},"27":{"evolution":"Nivel 22","type":"Tierra"},"28":{"evolution":"No","type":"Tierra"},"29":{"evolution":"Nivel 16","type":"Veneno"},"30":{"evolution":"Piedra Lunar","type":"Veneno"},"31":{"evolution":"No","type":"Veneno - Tierra"},"32":{"evolution":"Nivel 16","type":"Veneno"},"33":{"evolution":"Piedra Lunar","type":"Veneno"},"34":{"evolution":"No","type":"Veneno - Tierra"},"35":{"evolution":"Piedra Lunar","type":"Hada"},"36":{"evolution":"No","type":"Hada"},"37":{"evolution":"Piedra Fuego","type":"Fuego"},"38":{"evolution":"No","type":"Fuego"},"39":{"evolution":"Piedra Lunar","type":"Normal - Hada"},"40":{"evolution":"No","type":"Normal - Hada"},"41":{"evolution":"Nivel 22","type":"Veneno - Volador"},"42":{"evolution":"No","type":"Veneno - Volador"},"43":{"evolution":"Nivel 21","type":"Planta - Veneno"},"44":{"evolution":"Piedra Hoja","type":"Planta - Veneno"},"45":{"evolution":"No","type":"Planta - Veneno"},"46":{"evolution":"Nivel 21","type":"Bicho - Planta"},"47":{"evolution":"No","type":"Bicho - Planta"},"48":{"evolution":"Nivel 34","type":"Bicho - Veneno"},"49":{"evolution":"No","type":"Bicho - Veneno"},"50":{"evolution":"Nivel 26","type":"Tierra"},"51":{"evolution":"No","type":"Tierra"},"52":{"evolution":"Nivel 28","type":"Normal"},"53":{"evolution":"No","type":"Normal"},"54":{"evolution":"Nivel 33","type":"Agua"},"55":{"evolution":"No","type":"Agua"},"56":{"evolution":"Nivel 28","type":"Lucha"},"57":{"evolution":"No","type":"Lucha"},"58":{"evolution":"Piedra Fuego","type":"Fuego"},"59":{"evolution":"No","type":"Fuego"},"60":{"evolution":"Nivel 25","type":"Agua"},"61":{"evolution":"Piedra Agua","type":"Agua"},"62":{"evolution":"No","type":"Agua - Lucha"},"63":{"evolution":"Nivel 16","type":"Psiquico"},"64":{"evolution":"Intercambio","type":"Psiquico"},"65":{"evolution":"No","type":"Psiquico"},"66":{"evolution":"Nivel 28","type":"Lucha"},"67":{"evolution":"Intercambio","type":"Lucha"},"68":{"evolution":"No","type":"Lucha"},"69":{"evolution":"Nivel 21","type":"Planta - Veneno"},"70":{"evolution":"Piedra Hoja","type":"Planta - Veneno"},"71":{"evolution":"No","type":"Planta - Veneno"},"72":{"evolution":"Nivel 30","type":"Agua - Veneno"},"73":{"evolution":"No","type":"Agua - Veneno"},"74":{"evolution":"Nivel 25","type":"Roca - Tierra"},"75":{"evolution":"Intercambio","type":"Roca - Tierra"},"76":{"evolution":"No","type":"Roca - Tierra"},"77":{"evolution":"Nivel 40","type":"Fuego"},"78":{"evolution":"No","type":"Fuego"},"79":{"evolution":"Nivel 32","type":"Agua - Psiquico"},"80":{"evolution":"No","type":"Agua - Psiquico"},"81":{"evolution":"Nivel 30","type":"Eléctrico - Acero"},"82":{"evolution":"No","type":"Eléctrico - Acero"},"83":{"evolution":"No","type":"Normal - Volador"},"84":{"evolution":"Nivel 31","type":"Normal - Volador"},"85":{"evolution":"No","type":"Normal - Volador"},"86":{"evolution":"Nivel 34","type":"Agua"},"87":{"evolution":"No","type":"Agua - Hielo"},"88":{"evolution":"Nivel 38","type":"Veneno"},"89":{"evolution":"No","type":"Veneno"},"90":{"evolution":"Piedra Agua","type":"Agua"},"91":{"evolution":"No","type":"Agua - Hielo"},"92":{"evolution":"Nivel 25","type":"Fantasma - Veneno"},"93":{"evolution":"Intercambio","type":"Fantasma - Veneno"},"94":{"evolution":"No","type":"Fantasma - Veneno"},"95":{"evolution":"No","type":"Roca - Tierra"},"96":{"evolution":"Nivel 26","type":"Psiquico"},"97":{"evolution":"No","type":"Psiquico"},"98":{"evolution":"Nivel 28","type":"Agua"},"99":{"evolution":"No","type":"Agua"},"100":{"evolution":"Nivel 30","type":"Eléctrico"},"101":{"evolution":"No","type":"Eléctrico"},"102":{"evolution":"Piedra Hoja","type":"Planta - Psiquico"},"103":{"evolution":"No","type":"Planta - Psiquico"},"104":{"evolution":"Nivel 28","type":"Tierra"},"105":{"evolution":"No","type":"Tierra"},"106":{"evolution":"No","type":"Lucha"},"107":{"evolution":"No","type":"Lucha"},"108":{"evolution":"No","type":"Normal"},"109":{"evolution":"Nivel 35","type":"Veneno"},"110":{"evolution":"No","type":"Veneno"},"111":{"evolution":"Nivel 42","type":"Tierra - Roca"},"112":{"evolution":"No","type":"Tierra - Roca"},"113":{"evolution":"No","type":"Normal"},"114":{"evolution":"No","type":"Planta"},"115":{"evolution":"No","type":"Normal"},"116":{"evolution":"Nivel 32","type":"Agua"},"117":{"evolution":"No","type":"Agua"},"118":{"evolution":"Nivel 33","type":"Agua"},"119":{"evolution":"No","type":"Agua"},"120":{"evolution":"Piedra Agua","type":"Agua"},"121":{"evolution":"No","type":"Agua - Psiquico"},"122":{"evolution":"No","type":"Psiquico - Hada"},"123":{"evolution":"No","type":"Bicho - Volador"},"124":{"evolution":"No","type":"Hielo - Psiquico"},"125":{"evolution":"No","type":"Electrico"},"126":{"evolution":"No","type":"Fuego"},"127":{"evolution":"No","type":"Bicho"},"128":{"evolution":"No","type":"Normal"},"129":{"evolution":"Nivel 20","type":"Agua"},"130":{"evolution":"No","type":"Agua - Volador"},"131":{"evolution":"No","type":"Agua - Hielo"},"132":{"evolution":"No","type":"Normal"},"133":{"evolution":"No","type":"Normal"},"134":{"evolution":"Piedra Agua","type":"Agua"},"135":{"evolution":"Piedra Trueno","type":"Eléctrico"},"136":{"evolution":"Piedra Fuego","type":"Fuego"},"137":{"evolution":"No","type":"Normal"},"138":{"evolution":"Nivel 40","type":"Roca - Agua"},"139":{"evolution":"No","type":"Roca - Agua"},"140":{"evolution":"No","type":"Roca - Agua"},"141":{"evolution":"No","type":"Roca - Agua"},"142":{"evolution":"No","type":"Roca - Volador"},"143":{"evolution":"No","type":"Normal"},"144":{"evolution":"No","type":"Hielo - Volador"},"145":{"evolution":"No","type":"Eléctrico - Volador"},"146":{"evolution":"No","type":"Fuego - Volador"},"147":{"evolution":"Nivel 30","type":"Dragón"},"148":{"evolution":"Nivel 55","type":"Dragón"},"149":{"evolution":"No","type":"Dragón - Volador"},"150":{"evolution":"No","type":""}};
-function titleCase(s){return s.replace(/-/g,' ').replace(/\b\w/g,c=>c.toUpperCase())}
-function selected(){
- const q=$('search').value.trim().toLowerCase();
- return all.filter(p=>(generation==='all'||(p.id>=ranges[generation][0]&&p.id<=ranges[generation][1]))&&(!q||p.name.includes(q)||String(p.id).padStart(3,'0').includes(q)));
-}
-function stats(){
- const n=caught.size;
- $('caught').textContent=n;$('missing').textContent=386-n;
- $('caughtCount').textContent=n;$('missingCount').textContent=386-n;
- $('pct').textContent=(n/386*100).toFixed(1)+'%';$('progress').style.width=(n/386*100)+'%';
-}
-function makeRow(p,withCheck){
- const done=caught.has(p.id),row=document.createElement('div');row.className='pokemon-row';
- const num=document.createElement('span');num.className='pokemon-number';num.textContent='#'+String(p.id).padStart(3,'0');
- const img=document.createElement('img');img.className='pokemon-thumb';img.alt='';img.loading='lazy';
- img.src='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-v/black-white/animated/'+p.id+'.gif';
- img.onerror=()=>{img.onerror=()=>{img.src='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/'+p.id+'.png'};img.src='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/'+p.id+'.png'};
- img.style.cursor='pointer';img.title='Ver detalles de '+titleCase(p.name);img.addEventListener('click',()=>openPokemon(p));
- const name=document.createElement('button');name.type='button';name.className='pokemon-name'+(withCheck&&done?' done':'');name.textContent=titleCase(p.name);name.addEventListener('click',()=>openPokemon(p));
- row.append(num,img);
- if(withCheck){const cb=document.createElement('input');cb.type='checkbox';cb.checked=done;cb.setAttribute('aria-label','Marcar '+p.name+' como atrapado');cb.addEventListener('change',()=>toggle(p.id,cb.checked));row.append(cb)}
- row.append(name);return row;
-}
-function fillList(id,items,withCheck,emptyText){
- const el=$(id);el.innerHTML='';
- if(!items.length){const d=document.createElement('div');d.className='empty';d.textContent=emptyText;el.append(d);return}
- items.forEach(p=>el.append(makeRow(p,withCheck)));
-}
-function render(){
- stats();const data=selected(),got=data.filter(p=>caught.has(p.id)),left=data.filter(p=>!caught.has(p.id));
- $('showing').textContent=data.length+' Pokémon en esta selección';
- $('masterCount').textContent=data.length;$('caughtCount').textContent=got.length;$('missingCount').textContent=left.length;
- fillList('masterList',data,true,'No hay Pokémon en esta selección.');
- fillList('caughtList',got,false,'Todavía no has atrapado ninguno.');
- fillList('missingList',left,false,'¡Has completado esta selección!');
-}
-async function toggle(id,checked){
- setSync('Guardando...');
- try{
-  if(checked){const {error}=await supabaseClient.from('pokemon_captures').upsert({user_id:user.id,pokemon_id:id},{onConflict:'user_id,pokemon_id'});if(error)throw error;caught.add(id)}
-  else{const {error}=await supabaseClient.from('pokemon_captures').delete().eq('user_id',user.id).eq('pokemon_id',id);if(error)throw error;caught.delete(id)}
-  setSync('✓ Sincronizado');render();
- }catch(e){setSync('Error al guardar');message('No se pudo guardar el cambio: '+e.message);render()}
-}
-async function loadCaptures(){
- setSync('Sincronizando...');
- const {data,error}=await supabaseClient.from('pokemon_captures').select('pokemon_id');
- if(error)throw error;caught=new Set(data.map(x=>x.pokemon_id));setSync('✓ Sincronizado');render();
-}
-function subscribe(){
- if(channel)supabaseClient.removeChannel(channel);
- channel=supabaseClient.channel('my-pokemon-captures').on('postgres_changes',{event:'*',schema:'public',table:'pokemon_captures',filter:'user_id=eq.'+user.id},payload=>{
-  if(payload.eventType==='INSERT')caught.add(payload.new.pokemon_id);
-  if(payload.eventType==='DELETE')caught.delete(payload.old.pokemon_id);
-  render();setSync('✓ Actualizado');
- }).subscribe();
-}
-async function loadPokemon(){
- const r=await fetch('https://pokeapi.co/api/v2/pokemon?limit=386&offset=0');if(!r.ok)throw Error('No se pudo cargar la lista de Pokémon.');
- const d=await r.json();all=d.results.map((p,i)=>({id:i+1,name:p.name}));
-}
-function openPokemon(p){
- const backdrop=document.createElement('div');backdrop.className='modal-backdrop';backdrop.id='pokemonModal';
- const modal=document.createElement('div');modal.className='modal';modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');modal.setAttribute('aria-label','Ficha de '+p.name);
- const close=document.createElement('button');close.className='modal-close';close.type='button';close.textContent='×';close.setAttribute('aria-label','Cerrar ficha');close.onclick=()=>backdrop.remove();
- const top=document.createElement('div');top.className='modal-top';
- const img=document.createElement('img');img.alt=titleCase(p.name);img.src='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/'+p.id+'.png';img.onerror=()=>{img.src='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/'+p.id+'.png'};
- const detail=document.createElement('div');const num=document.createElement('div');num.className='small muted';num.textContent='#'+String(p.id).padStart(3,'0');
- const h=document.createElement('h2');h.textContent=titleCase(p.name);const status=document.createElement('div');status.className='small';status.textContent=caught.has(p.id)?'✓ Atrapado':'Pendiente';detail.append(num,h,status);top.append(img,detail);
- const info=document.createElement('div');info.className='modal-info';
- const detailData=kantoDetails[p.id];
- if(detailData){
-  const typeLine=document.createElement('div');typeLine.style.marginBottom='9px';
-  const typeLabel=document.createElement('strong');typeLabel.textContent='Tipo: ';
-  typeLine.append(typeLabel,document.createTextNode(detailData.type||'Dato no registrado'));
-  const evoLine=document.createElement('div');
-  const evoLabel=document.createElement('strong');evoLabel.textContent='Evolución: ';
-  let evoText=detailData.evolution||'Dato no registrado';
-  if(evoText.toLowerCase()==='no')evoText='No evoluciona';
-  evoLine.append(evoLabel,document.createTextNode(evoText));
-  info.append(typeLine,evoLine);
- }else{
-  info.textContent='Los datos de tipo y evolución de este Pokémon se podrán agregar más adelante.';
- }
- modal.append(close,top,info);backdrop.append(modal);backdrop.addEventListener('click',e=>{if(e.target===backdrop)backdrop.remove()});
- document.addEventListener('keydown',function esc(e){if(e.key==='Escape'){backdrop.remove();document.removeEventListener('keydown',esc)}},{once:true});
- $('pokemonModal')?.remove();document.body.append(backdrop);
-}
-function showOnlyAuthPanel(panelId){
- $('authPanel').classList.add('hidden');$('requestPanel').classList.add('hidden');$('resetPanel').classList.add('hidden');$('appPanel').classList.add('hidden');
- $(panelId).classList.remove('hidden');
-}
-async function checkAdmin(){
- const {data,error}=await supabaseClient.from('pokedex_admins').select('user_id').eq('user_id',user.id).maybeSingle();
- if(error)throw error;
- isAdmin=!!data;
- $('openAdminPanel').classList.toggle('hidden',!isAdmin);
-}
-async function submitRegistrationRequest(){
- const username=$('requestUsername').value.trim().toLowerCase();
- const email=$('requestEmail').value.trim().toLowerCase();
- $('requestMessage').textContent='';
- if(!/^[a-z0-9_]{3,24}$/.test(username)){$('requestMessage').textContent='El usuario debe tener entre 3 y 24 caracteres: letras, números o guion bajo.';return}
- if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){$('requestMessage').textContent='Escribe un correo electrónico válido.';return}
- $('sendRequest').disabled=true;
- const {error}=await supabaseClient.from('registration_requests').insert({username,email,status:'pending'});
- $('sendRequest').disabled=false;
- if(error){
-  $('requestMessage').textContent=error.code==='23505'?'Ya existe una solicitud pendiente con ese nombre de usuario.':'No se pudo enviar la solicitud: '+error.message;
-  return;
- }
- $('requestUsername').value='';$('requestEmail').value='';
- $('requestMessage').textContent='¡Solicitud recibida! Está pendiente de revisión. Recibirás una invitación cuando sea aprobada.';
-}
-async function enterApp(session){
- user=session.user;$('authPanel').classList.add('hidden');$('requestPanel').classList.add('hidden');$('resetPanel').classList.add('hidden');$('appPanel').classList.remove('hidden');$('userEmail').textContent=user.email||'Cuenta conectada';
- try{await checkAdmin();await loadPokemon();await loadCaptures();subscribe();message('Pokédex lista. Marca en la primera columna: las listas de atrapados y sin capturar se actualizan solas.')}
- catch(e){message('No se pudo cargar la información: '+e.message);setSync('Revisar configuración')}
-}
-function showRecoveryForm(){
- recoveryMode=true;
- $('authPanel').classList.add('hidden');
- $('appPanel').classList.add('hidden');
- $('resetPanel').classList.remove('hidden');
- $('resetMessage').textContent='Enlace de recuperación reconocido. Elige una contraseña nueva.';
-}
-function showLoginForm(){
- $('resetPanel').classList.add('hidden');
- $('appPanel').classList.add('hidden');
- $('authPanel').classList.remove('hidden');
-}
-async function init(){
- if(!readyConfig()){authMessage('Configura SUPABASE_URL y SUPABASE_ANON_KEY.');$('signIn').disabled=true;$('forgotPassword').disabled=true;return}
- if(!window.supabase){authMessage('No se pudo cargar Supabase. Revisa tu conexión.');return}
-const linkType = new URLSearchParams(window.location.hash.substring(1)).get('type') || new URLSearchParams(window.location.search).get('type');
-recoveryMode = ['recovery', 'invite'].includes(linkType); supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
- supabaseClient.auth.onAuthStateChange((event,s)=>{
-  if(event==='PASSWORD_RECOVERY'){showRecoveryForm();return}
-  if(recoveryMode)return;
-  if(s&&!user)enterApp(s);
-  else if(!s){user=null;isAdmin=false;$('appPanel').classList.add('hidden');$('resetPanel').classList.add('hidden');$('requestPanel').classList.add('hidden');$('authPanel').classList.remove('hidden')}
+let supabaseClient=null,user=null,isAdmin=false;
+let adminRequestCache=[];
+let adminRequestFilter='all';
+
+function setAdminRequestFilter(filter){
+ adminRequestFilter=filter;
+ document.querySelectorAll('[data-admin-filter]').forEach(btn=>{
+  btn.classList.toggle('active',btn.dataset.adminFilter===filter);
  });
- const {data:{session}}=await supabaseClient.auth.getSession();
- if(recoveryMode){showRecoveryForm();return}
- if(session)await enterApp(session);
+ renderAdminRequests();
 }
 
-$('showRequest').onclick=()=>{showOnlyAuthPanel('requestPanel');$('requestMessage').textContent='';};
-$('backToLogin').onclick=()=>{showOnlyAuthPanel('authPanel');};
-$('sendRequest').onclick=submitRegistrationRequest;
-$('signIn').onclick=async()=>{
- authMessage('');
- const {error}=await supabaseClient.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});
- if(error)authMessage(error.message);
+function renderAdminRequests(){
+ const list=$('requestList');
+ list.innerHTML='';
+ const visible=adminRequestCache.filter(req=>adminRequestFilter==='all'||req.status===adminRequestFilter);
+ if(!visible.length){
+  $('adminMessage').textContent=adminRequestCache.length
+   ?'No hay solicitudes en esta categoría.'
+   :'Todavía no hay solicitudes. Cuando alguien complete el formulario, aparecerá aquí.';
+  return;
+ }
+ $('adminMessage').textContent=`Mostrando ${visible.length} de ${adminRequestCache.length} solicitud(es).`;
+ visible.forEach(req=>{
+  const card=document.createElement('div');card.className='request-card';
+  const top=document.createElement('div');top.className='row';
+  const name=document.createElement('strong');name.textContent=req.username;
+  const status=document.createElement('span');
+  status.className='status-pill '+(req.status==='approved'?'status-approved':req.status==='rejected'?'status-rejected':'');
+  status.textContent=req.status==='pending'?'Pendiente':req.status==='approved'?'Aprobada':'Rechazada';
+  top.append(name,status);
+  const email=document.createElement('div');email.className='small muted';email.textContent=req.email;
+  const meta=document.createElement('div');meta.className='request-meta small muted';
+  const received=document.createElement('span');received.textContent='Solicitud: '+new Date(req.created_at).toLocaleString('es-PE');
+  meta.append(received);
+  if(req.reviewed_at){
+   const reviewed=document.createElement('span');
+   reviewed.textContent='Revisada: '+new Date(req.reviewed_at).toLocaleString('es-PE');
+   meta.append(reviewed);
+  }
+  card.append(top,email,meta);
+  if(req.status==='pending'){
+   const actions=document.createElement('div');actions.className='request-actions';
+   const approve=document.createElement('button');approve.type='button';approve.className='primary';approve.textContent='Aprobar solicitud';approve.onclick=()=>reviewRequest(req.id,'approved');
+   const reject=document.createElement('button');reject.type='button';reject.className='secondary';reject.textContent='Rechazar';reject.onclick=()=>reviewRequest(req.id,'rejected');
+   actions.append(approve,reject);card.append(actions);
+  }else if(req.status==='approved'){
+   const note=document.createElement('div');note.className='invite-note';
+   note.textContent='✓ Invitación enviada correctamente. El jugador debe abrir el correo y completar la activación de su cuenta.';
+   card.append(note);
+  }else if(req.status==='rejected'){
+   const note=document.createElement('div');note.className='small muted';note.style.marginTop='8px';
+   note.textContent='Solicitud rechazada. No se creó una cuenta.';
+   card.append(note);
+  }
+  list.append(card);
+ });
+}
+
+async function loadRequests(){
+ if(!isAdmin)return;
+ $('adminMessage').textContent='Consultando solicitudes...';
+ const {data,error}=await supabaseClient.from('registration_requests')
+  .select('id,username,email,status,created_at,reviewed_at')
+  .order('created_at',{ascending:false});
+ if(error){$('adminMessage').textContent='No se pudieron cargar las solicitudes: '+error.message;return}
+ adminRequestCache=data||[];
+ $('adminPendingCount').textContent=adminRequestCache.filter(r=>r.status==='pending').length;
+ $('adminApprovedCount').textContent=adminRequestCache.filter(r=>r.status==='approved').length;
+ $('adminRejectedCount').textContent=adminRequestCache.filter(r=>r.status==='rejected').length;
+ renderAdminRequests();
+}
+async function reviewRequest(id,status){
+ if(!isAdmin){$('adminMessage').textContent='No tienes permisos de administrador.';return}
+ const action=status==='approved'?'approve':status==='rejected'?'reject':null;
+ if(!action){$('adminMessage').textContent='Acción no válida.';return}
+ const label=action==='approve'?'aprobar':'rechazar';
+ if(!confirm('¿Confirmas que deseas '+label+' esta solicitud?'))return;
+ $('adminMessage').textContent='Procesando solicitud...';
+ const buttons=$('requestList').querySelectorAll('button');
+ buttons.forEach(b=>b.disabled=true);
+ try{
+  // Obtener la sesión activa y enviar explícitamente el access token del administrador.
+  const {data:sessionData,error:sessionError}=await supabaseClient.auth.getSession();
+  if(sessionError)throw sessionError;
+  const accessToken=sessionData?.session?.access_token;
+  if(!accessToken)throw new Error('Tu sesión no está disponible. Cierra sesión e inicia nuevamente.');
+
+  // Llamada HTTP directa para garantizar que el JWT del usuario llegue
+  // en Authorization y la clave pública vaya separada en apikey.
+  if(!accessToken.startsWith('eyJ')){
+   throw new Error('La sesión no contiene un token JWT de usuario. Cierra sesión e inicia nuevamente.');
+  }
+  const response = await fetch(`${SUPABASE_URL}/functions/v1/review-registration`,{
+   method:'POST',
+   headers:{
+    'Content-Type':'application/json',
+    'apikey':SUPABASE_ANON_KEY,
+    'Authorization':`Bearer ${accessToken}`
+   },
+   body:JSON.stringify({request_id:id,action})
+  });
+  const data = await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data?.error||`La función respondió con HTTP ${response.status}.`);
+  if(!data?.success)throw new Error(data?.error||'No se pudo procesar la solicitud.');
+  $('adminMessage').textContent=data.message||'Solicitud procesada correctamente.';
+  await loadRequests();
+ }catch(e){
+  $('adminMessage').textContent='No se pudo procesar la solicitud: '+(e.message||'Error desconocido');
+  buttons.forEach(b=>b.disabled=false);
+ }
+}
+let registeredUsersCache=[];
+async function callUserManagement(payload){
+ const {data:sessionData,error:sessionError}=await supabaseClient.auth.getSession();
+ if(sessionError)throw sessionError;
+ const token=sessionData?.session?.access_token;
+ if(!token)throw new Error('Tu sesión no está disponible. Vuelve a iniciar sesión.');
+ const response=await fetch(`${SUPABASE_URL}/functions/v1/manage-pokedex-users`,{
+  method:'POST',
+  headers:{'Content-Type':'application/json','apikey':SUPABASE_ANON_KEY,'Authorization':`Bearer ${token}`},
+  body:JSON.stringify(payload)
+ });
+ const result=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(result?.error||`La función respondió con HTTP ${response.status}.`);
+ if(!result?.success)throw new Error(result?.error||'No se pudo completar la operación.');
+ return result;
+}
+async function loadRegisteredUsers(){
+ if(!isAdmin)return;
+ $('usersMessage').textContent='Consultando usuarios registrados...';
+ $('refreshUsers').disabled=true;
+ try{
+  const result=await callUserManagement({action:'list'});
+  registeredUsersCache=Array.isArray(result.users)?result.users:[];
+  renderRegisteredUsers();
+ }catch(e){
+  $('usersMessage').textContent='No se pudieron cargar los usuarios: '+(e.message||'Error desconocido');
+ }finally{$('refreshUsers').disabled=false}
+}
+function renderRegisteredUsers(){
+ const list=$('registeredUsersList');list.innerHTML='';
+ const term=$('userSearch').value.trim().toLowerCase();
+ const visible=registeredUsersCache.filter(u=>`${u.username||''} ${u.email||''}`.toLowerCase().includes(term));
+ $('usersMessage').textContent=`Mostrando ${visible.length} de ${registeredUsersCache.length} cuenta(s).`;
+ if(!visible.length){const empty=document.createElement('div');empty.className='empty';empty.textContent=registeredUsersCache.length?'No hay usuarios que coincidan con la búsqueda.':'Todavía no hay usuarios registrados.';list.append(empty);return}
+ visible.forEach(u=>{
+  const card=document.createElement('div');card.className='user-card';
+  const top=document.createElement('div');top.className='row';
+  const title=document.createElement('strong');title.textContent=u.username||'Sin nombre de usuario';
+  const status=document.createElement('span');status.className='status-pill '+(u.suspended?'user-suspended':'user-active');status.textContent=u.is_admin?'Administrador':(u.suspended?'Suspendido':'Activo');
+  top.append(title,status);
+  const email=document.createElement('div');email.className='small muted';email.textContent=u.email||'Sin correo disponible';
+  const meta=document.createElement('div');meta.className='request-meta small muted';
+  const created=document.createElement('span');created.textContent='Registrado: '+(u.created_at?new Date(u.created_at).toLocaleString('es-PE'):'No disponible');meta.append(created);
+  if(u.banned_until){const ban=document.createElement('span');ban.textContent='Bloqueo hasta: '+new Date(u.banned_until).toLocaleString('es-PE');meta.append(ban)}
+  card.append(top,email,meta);
+  if(u.is_admin){const note=document.createElement('div');note.className='small muted';note.style.marginTop='8px';note.textContent='La cuenta administradora está protegida y no se puede suspender desde este panel.';card.append(note)}
+  else{
+   const actions=document.createElement('div');actions.className='user-actions';
+   const toggle=document.createElement('button');toggle.type='button';toggle.className=u.suspended?'success-button':'danger-button';toggle.textContent=u.suspended?'Reactivar acceso':'Suspender acceso';toggle.onclick=()=>changeUserStatus(u.id,u.username,u.suspended?'activate':'suspend');
+   const remove=document.createElement('button');remove.type='button';remove.className='danger-button';remove.textContent='Eliminar usuario';remove.onclick=()=>deleteRegisteredUser(u);
+   actions.append(toggle,remove);card.append(actions);
+  }
+  list.append(card);
+ });
+}
+
+async function deleteRegisteredUser(u){
+  if(u.is_admin){
+    $('usersMessage').textContent='Las cuentas administradoras están protegidas.';
+    return;
+  }
+
+  const identity=(u.username||'este usuario')+' ('+(u.email||'sin correo')+')';
+  const confirmed=confirm(
+    'ATENCIÓN: esta acción es permanente.\n\n'+
+    'Se eliminará la cuenta de '+identity+', sus Pokémon capturados, su perfil y las solicitudes de registro asociadas.\n\n'+
+    '¿Deseas continuar?'
+  );
+  if(!confirmed)return;
+
+  $('usersMessage').textContent='Eliminando cuenta...';
+  const buttons=$('registeredUsersList').querySelectorAll('button');
+  buttons.forEach(b=>b.disabled=true);
+
+  try{
+    const result=await callUserManagement({action:'delete',user_id:u.id});
+    $('usersMessage').textContent=result.message||'Usuario eliminado correctamente.';
+    await loadRegisteredUsers();
+    await loadRequests();
+  }catch(e){
+    $('usersMessage').textContent='No se pudo completar la eliminación: '+(e.message||'Error desconocido')+
+      '. Si la función indica que la cuenta ya fue eliminada pero faltó limpiar datos, será necesario revisar esos registros.';
+    buttons.forEach(b=>b.disabled=false);
+  }
+}
+
+async function changeUserStatus(userId,username,action){
+ const verb=action==='suspend'?'suspender':'reactivar';
+ if(!confirm(`¿Confirmas que deseas ${verb} el acceso de ${username}?`))return;
+ $('usersMessage').textContent=action==='suspend'?'Suspendiendo acceso...':'Reactivando acceso...';
+ const buttons=$('registeredUsersList').querySelectorAll('button');buttons.forEach(b=>b.disabled=true);
+ try{
+  const result=await callUserManagement({action,user_id:userId});
+  $('usersMessage').textContent=result.message||'Estado actualizado.';
+  await loadRegisteredUsers();
+ }catch(e){
+  $('usersMessage').textContent='No se pudo actualizar la cuenta: '+(e.message||'Error desconocido');
+  buttons.forEach(b=>b.disabled=false);
+ }
+}
+
+
+async function initAdmin(){
+  if(!window.supabase){$('adminMessage').textContent='No se pudo cargar Supabase.';return;}
+  supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+  const {data,error}=await supabaseClient.auth.getSession();
+  if(error||!data?.session){
+    $('adminMessage').textContent='No hay una sesión activa. Inicia sesión primero desde la Pokédex.';
+    return;
+  }
+  user=data.session.user;
+  const {data:adminRecord,error:adminError}=await supabaseClient.from('pokedex_admins').select('user_id').eq('user_id',user.id).maybeSingle();
+  if(adminError){
+    $('adminMessage').textContent='No se pudo verificar el administrador: '+adminError.message;
+    return;
+  }
+  if(!adminRecord){
+    $('adminMessage').textContent='Acceso denegado. Esta cuenta no tiene permisos de administrador.';
+    $('requestList').innerHTML='';
+    $('registeredUsersList').innerHTML='';
+    return;
+  }
+  isAdmin=true;
+  $('adminMessage').textContent='Administrador verificado. Cargando solicitudes...';
+  await loadRequests();
+  await loadRegisteredUsers();
+}
+$('refreshRequests').onclick=loadRequests;
+$('refreshUsers').onclick=loadRegisteredUsers;
+$('userSearch').oninput=renderRegisteredUsers;
+document.querySelectorAll('[data-admin-filter]').forEach(btn=>btn.addEventListener('click',()=>setAdminRequestFilter(btn.dataset.adminFilter)));
+$('backToPokedex').onclick=()=>window.location.href='index.html';
+$('adminSignOut').onclick=async()=>{
+  if(supabaseClient)await supabaseClient.auth.signOut();
+  window.location.href='index.html';
 };
-$('forgotPassword').onclick=async()=>{
- authMessage('');
- const email=$('email').value.trim();
- if(!email){authMessage('Escribe primero el correo asociado a tu cuenta.');$('email').focus();return}
- $('forgotPassword').disabled=true;
- const redirectTo=window.location.origin+window.location.pathname;
- const {error}=await supabaseClient.auth.resetPasswordForEmail(email,{redirectTo});
- $('forgotPassword').disabled=false;
- if(error)authMessage('No se pudo enviar la solicitud: '+error.message);
- else authMessage('Si existe una cuenta con ese correo, recibirás un enlace para crear una contraseña nueva. Revisa también Spam o Correo no deseado.');
-};
-$('saveNewPassword').onclick=async()=>{
- $('resetMessage').textContent='';
- const password=$('newPassword').value;
- const confirmation=$('confirmNewPassword').value;
- if(password.length<6){$('resetMessage').textContent='La contraseña debe tener al menos 6 caracteres.';return}
- if(password!==confirmation){$('resetMessage').textContent='Las contraseñas no coinciden.';return}
- $('saveNewPassword').disabled=true;
- const {error}=await supabaseClient.auth.updateUser({password});
- $('saveNewPassword').disabled=false;
- if(error){$('resetMessage').textContent='No se pudo actualizar la contraseña: '+error.message;return}
- recoveryMode=false;
- await supabaseClient.auth.signOut();
- $('newPassword').value='';$('confirmNewPassword').value='';
- showLoginForm();
- authMessage('¡Contraseña actualizada! Ya puedes iniciar sesión con tu nueva contraseña.');
-};
-$('signOut').onclick=async()=>{if(channel)await supabaseClient.removeChannel(channel);await supabaseClient.auth.signOut();user=null;isAdmin=false;caught.clear()};
-$('search').oninput=render;$('clear').onclick=()=>{$('search').value='';render()};
-document.querySelectorAll('[data-gen]').forEach(b=>b.onclick=()=>{generation=b.dataset.gen;document.querySelectorAll('[data-gen]').forEach(x=>x.classList.toggle('active',x===b));render()});
-init();
+initAdmin();
+
 </script>
-</body></html>
+</body>
+</html>
