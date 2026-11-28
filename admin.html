@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#b9363e">
+<title>Administración · Mi Pokédex</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+
+:root{font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#222;background:#f5f5f5}
+*{box-sizing:border-box}body{margin:0}button,input{font:inherit}button{cursor:pointer}
+header{background:linear-gradient(120deg,#a82d36,#e05242);color:white;padding:20px max(16px,calc((100% - 1250px)/2))}
+header h1{margin:3px 0;font-size:clamp(25px,5vw,38px)}header p{margin:0;opacity:.9;font-size:13px}
+main{max-width:1250px;margin:auto;padding:16px}.panel{background:white;border:1px solid #e4e4e7;border-radius:16px;padding:15px;margin-bottom:14px}
+.hidden{display:none!important}.muted{color:#71717a}.small{font-size:12px}
+button.primary{background:#b9363e;color:white;border:0;border-radius:10px;padding:10px 15px;font-weight:700}
+button.secondary,.chip{background:white;border:1px solid #ddd;border-radius:10px;padding:8px 12px}
+button:disabled{opacity:.45;cursor:not-allowed}
+input[type=email],input[type=password],input[type=search],input[type=text]{width:100%;padding:11px;border:1px solid #d4d4d8;border-radius:10px;background:white;color:#222}
+label.field{display:block;font-size:13px;font-weight:650;margin:10px 0 5px}
+.auth{max-width:430px;margin:35px auto}.auth h2{margin-top:0}.auth-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.request-card{border:1px solid #e4e4e7;border-radius:12px;padding:13px;margin:10px 0}.request-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.admin-nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.status-pill{display:inline-block;border-radius:20px;padding:3px 9px;font-size:11px;font-weight:700;background:#fef3c7;color:#92400e}.status-approved{background:#dcfce7;color:#166534}.status-rejected{background:#fee2e2;color:#991b1b}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.admin-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:14px 0}
+.admin-stat{background:#f7f7f8;border:1px solid #ededf0;border-radius:12px;padding:10px 12px}
+.admin-stat strong{display:block;font-size:22px}
+.admin-filters{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}
+.admin-filter{background:#fff;border:1px solid #ddd;border-radius:20px;padding:7px 12px;font-size:12px}
+.admin-filter.active{background:#fce7e8;border-color:#c64a50;font-weight:750;color:#9f2630}
+.request-meta{display:flex;gap:12px;flex-wrap:wrap;margin-top:5px}
+.invite-note{margin-top:9px;padding:8px 10px;background:#f0fdf4;border-radius:9px;color:#166534;font-size:12px}
+.user-toolbar{display:grid;grid-template-columns:1fr auto;gap:8px;margin:10px 0}.user-card{border:1px solid #e4e4e7;border-radius:12px;padding:12px;margin:9px 0}.user-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.user-suspended{background:#fee2e2;color:#991b1b}.user-active{background:#dcfce7;color:#166534}.admin-section-title{margin:22px 0 5px}.danger-button{background:#fff;border:1px solid #efb5b5;color:#a3232b;border-radius:10px;padding:8px 12px}.success-button{background:#fff;border:1px solid #a7d8b6;color:#166534;border-radius:10px;padding:8px 12px}
+@media(max-width:570px){.admin-summary{grid-template-columns:1fr 1fr}.admin-summary .admin-stat:last-child{grid-column:1/-1}}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.stat{background:#f4f4f5;border-radius:12px;padding:10px;text-align:center}.stat strong{display:block;font-size:25px}
+.progress{height:9px;background:#e4e4e7;border-radius:20px;overflow:hidden}.progress>div{height:100%;background:#269b68;width:0}
+.genlist,.filters{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}.chip.active{background:#fce7e8;border-color:#c64a50;font-weight:700}
+.toolbar{display:grid;grid-template-columns:1fr auto;gap:8px}
+.columns{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:12px;align-items:start}
+.list-panel{border:1px solid #e4e4e7;border-radius:14px;background:#fff;overflow:hidden;min-width:0}
+.list-heading{padding:12px 13px;background:#f7f7f8;border-bottom:1px solid #e4e4e7;display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:800}
+.list-heading .count{font-size:12px;color:#71717a;background:#e9e9eb;border-radius:20px;padding:3px 8px}
+.pokemon-list{max-height:650px;overflow:auto}
+.pokemon-row{display:flex;align-items:center;gap:9px;padding:8px 11px;border-bottom:1px solid #f0f0f0;min-height:46px}
+.pokemon-row:last-child{border-bottom:0}.pokemon-row:hover{background:#fafafa}
+.pokemon-thumb{width:38px;height:38px;object-fit:contain;flex-shrink:0;background:#f5f5f5;border-radius:9px}
+.pokemon-name{font-weight:750}
+.pokemon-name.done{font-weight:750;text-decoration:line-through;color:#777}
+
+.pokemon-row input{width:19px;height:19px;accent-color:#269b68;flex-shrink:0}
+.pokemon-name{border:0;background:transparent;padding:2px 0;text-align:left;font-weight:650;color:#262626;min-width:0;flex:1}
+.pokemon-name:hover{text-decoration:underline;color:#b9363e}
+.pokemon-name.done{text-decoration:line-through;color:#777}
+.pokemon-number{font-size:11px;color:#888;min-width:36px}
+.empty{padding:18px;text-align:center;color:#888;font-size:13px}
+#message{font-size:13px;margin:8px 0;min-height:18px}
+.modal-backdrop{position:fixed;inset:0;background:#0008;display:flex;align-items:center;justify-content:center;padding:18px;z-index:10}
+.modal{width:min(460px,100%);background:white;border-radius:18px;padding:18px;box-shadow:0 18px 60px #0004;position:relative}
+.modal-close{position:absolute;right:13px;top:12px;border:0;background:#eee;border-radius:50%;width:34px;height:34px;font-size:20px}
+.modal-top{display:flex;align-items:center;gap:16px;padding-right:35px}.modal-top img{width:116px;height:116px;object-fit:contain;background:#f5f5f5;border-radius:14px}
+.modal h2{margin:0 0 5px;text-transform:capitalize}.modal-info{margin-top:15px;padding:12px;background:#f7f7f8;border-radius:12px;font-size:13px;color:#666}
+@media(max-width:850px){.columns{grid-template-columns:1fr 1fr}.list-panel:first-child{grid-column:1/-1}.pokemon-list{max-height:440px}}
+@media(max-width:570px){.columns{grid-template-columns:1fr}.list-panel:first-child{grid-column:auto}.toolbar{grid-template-columns:1fr}.stats strong{font-size:22px}main{padding:11px}.pokemon-list{max-height:360px}}
+
+.admin-header-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+</style>
+</head>
+<body>
+<header><div style="max-width:1050px;margin:auto">
+<div style="font-size:11px;letter-spacing:2px;font-weight:800">POKÉMON ROJO FUEGO</div>
+<h1>🛡️ Administración</h1><p>Panel privado de gestión de jugadores y solicitudes</p>
+<div class="admin-header-actions">
+<button id="backToPokedex" class="secondary" type="button">← Volver a la Pokédex</button>
+<button id="adminSignOut" class="secondary" type="button">Cerrar sesión</button>
+</div>
+</div></header>
+<main>
+<section id="adminPanel" class="panel">
+ <div class="row"><div><strong>Administración de Pokédex</strong><div class="small muted">Revisa las solicitudes de nuevos jugadores.</div></div><span id="adminBadge" class="status-pill">Administrador</span></div>
+ <div class="admin-summary" aria-label="Resumen de solicitudes">
+  <div class="admin-stat"><span class="small muted">Pendientes</span><strong id="adminPendingCount">—</strong></div>
+  <div class="admin-stat"><span class="small muted">Aprobadas</span><strong id="adminApprovedCount">—</strong></div>
+  <div class="admin-stat"><span class="small muted">Rechazadas</span><strong id="adminRejectedCount">—</strong></div>
+ </div>
+ <div class="row" style="margin-top:12px"><strong>Solicitudes y jugadores</strong><button id="refreshRequests" class="secondary" type="button">Actualizar lista</button></div>
+ <div class="admin-filters" id="adminFilters" aria-label="Filtrar solicitudes">
+  <button type="button" class="admin-filter active" data-admin-filter="all">Todas</button>
+  <button type="button" class="admin-filter" data-admin-filter="pending">Pendientes</button>
+  <button type="button" class="admin-filter" data-admin-filter="approved">Aprobadas</button>
+  <button type="button" class="admin-filter" data-admin-filter="rejected">Rechazadas</button>
+ </div>
+ <div id="adminMessage" class="small muted" aria-live="polite">Cargando solicitudes...</div>
+ <div id="requestList"></div>
+ <div class="admin-section-title"><strong>Usuarios registrados</strong><div class="small muted">Consulta las cuentas y administra el acceso de los jugadores.</div></div>
+ <div class="user-toolbar"><input id="userSearch" type="search" placeholder="Buscar por usuario o correo..."><button id="refreshUsers" class="secondary" type="button">Actualizar usuarios</button></div>
+ <div id="usersMessage" class="small muted" aria-live="polite">La lista de usuarios se cargará al entrar al panel.</div>
+ <div id="registeredUsersList"></div>
+</section>
+</main>
+<script>
+
+const SUPABASE_URL = "https://ksnhiydfinoakatlmlnx.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_RNRTQk9GW4AG7GPuhiWIVg_589mxVrd";
+const $ = id => document.getElementById(id);
+let supabaseClient=null,user=null,isAdmin=false;
+let adminRequestCache=[];
+let adminRequestFilter='all';
+
+function setAdminRequestFilter(filter){
+ adminRequestFilter=filter;
+ document.querySelectorAll('[data-admin-filter]').forEach(btn=>{
+  btn.classList.toggle('active',btn.dataset.adminFilter===filter);
+ });
+ renderAdminRequests();
+}
+
+function renderAdminRequests(){
+ const list=$('requestList');
+ list.innerHTML='';
+ const visible=adminRequestCache.filter(req=>adminRequestFilter==='all'||req.status===adminRequestFilter);
+ if(!visible.length){
+  $('adminMessage').textContent=adminRequestCache.length
+   ?'No hay solicitudes en esta categoría.'
+   :'Todavía no hay solicitudes. Cuando alguien complete el formulario, aparecerá aquí.';
+  return;
+ }
+ $('adminMessage').textContent=`Mostrando ${visible.length} de ${adminRequestCache.length} solicitud(es).`;
+ visible.forEach(req=>{
+  const card=document.createElement('div');card.className='request-card';
+  const top=document.createElement('div');top.className='row';
+  const name=document.createElement('strong');name.textContent=req.username;
+  const status=document.createElement('span');
+  status.className='status-pill '+(req.status==='approved'?'status-approved':req.status==='rejected'?'status-rejected':'');
+  status.textContent=req.status==='pending'?'Pendiente':req.status==='approved'?'Aprobada':'Rechazada';
+  top.append(name,status);
+  const email=document.createElement('div');email.className='small muted';email.textContent=req.email;
+  const meta=document.createElement('div');meta.className='request-meta small muted';
+  const received=document.createElement('span');received.textContent='Solicitud: '+new Date(req.created_at).toLocaleString('es-PE');
+  meta.append(received);
+  if(req.reviewed_at){
+   const reviewed=document.createElement('span');
+   reviewed.textContent='Revisada: '+new Date(req.reviewed_at).toLocaleString('es-PE');
+   meta.append(reviewed);
+  }
+  card.append(top,email,meta);
+  if(req.status==='pending'){
+   const actions=document.createElement('div');actions.className='request-actions';
+   const approve=document.createElement('button');approve.type='button';approve.className='primary';approve.textContent='Aprobar solicitud';approve.onclick=()=>reviewRequest(req.id,'approved');
+   const reject=document.createElement('button');reject.type='button';reject.className='secondary';reject.textContent='Rechazar';reject.onclick=()=>reviewRequest(req.id,'rejected');
+   actions.append(approve,reject);card.append(actions);
+  }else if(req.status==='approved'){
+   const note=document.createElement('div');note.className='invite-note';
+   note.textContent='✓ Invitación enviada correctamente. El jugador debe abrir el correo y completar la activación de su cuenta.';
+   card.append(note);
+  }else if(req.status==='rejected'){
+   const note=document.createElement('div');note.className='small muted';note.style.marginTop='8px';
+   note.textContent='Solicitud rechazada. No se creó una cuenta.';
+   card.append(note);
+  }
+  list.append(card);
+ });
+}
+
+async function loadRequests(){
+ if(!isAdmin)return;
+ $('adminMessage').textContent='Consultando solicitudes...';
+ const {data,error}=await supabaseClient.from('registration_requests')
+  .select('id,username,email,status,created_at,reviewed_at')
+  .order('created_at',{ascending:false});
+ if(error){$('adminMessage').textContent='No se pudieron cargar las solicitudes: '+error.message;return}
+ adminRequestCache=data||[];
+ $('adminPendingCount').textContent=adminRequestCache.filter(r=>r.status==='pending').length;
+ $('adminApprovedCount').textContent=adminRequestCache.filter(r=>r.status==='approved').length;
+ $('adminRejectedCount').textContent=adminRequestCache.filter(r=>r.status==='rejected').length;
+ renderAdminRequests();
+}
+async function reviewRequest(id,status){
+ if(!isAdmin){$('adminMessage').textContent='No tienes permisos de administrador.';return}
+ const action=status==='approved'?'approve':status==='rejected'?'reject':null;
+ if(!action){$('adminMessage').textContent='Acción no válida.';return}
+ const label=action==='approve'?'aprobar':'rechazar';
+ if(!confirm('¿Confirmas que deseas '+label+' esta solicitud?'))return;
+ $('adminMessage').textContent='Procesando solicitud...';
+ const buttons=$('requestList').querySelectorAll('button');
+ buttons.forEach(b=>b.disabled=true);
+ try{
+  // Obtener la sesión activa y enviar explícitamente el access token del administrador.
+  const {data:sessionData,error:sessionError}=await supabaseClient.auth.getSession();
+  if(sessionError)throw sessionError;
+  const accessToken=sessionData?.session?.access_token;
+  if(!accessToken)throw new Error('Tu sesión no está disponible. Cierra sesión e inicia nuevamente.');
+
+  // Llamada HTTP directa para garantizar que el JWT del usuario llegue
+  // en Authorization y la clave pública vaya separada en apikey.
+  if(!accessToken.startsWith('eyJ')){
+   throw new Error('La sesión no contiene un token JWT de usuario. Cierra sesión e inicia nuevamente.');
+  }
+  const response = await fetch(`${SUPABASE_URL}/functions/v1/review-registration`,{
+   method:'POST',
+   headers:{
+    'Content-Type':'application/json',
+    'apikey':SUPABASE_ANON_KEY,
+    'Authorization':`Bearer ${accessToken}`
+   },
+   body:JSON.stringify({request_id:id,action})
+  });
+  const data = await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data?.error||`La función respondió con HTTP ${response.status}.`);
+  if(!data?.success)throw new Error(data?.error||'No se pudo procesar la solicitud.');
+  $('adminMessage').textContent=data.message||'Solicitud procesada correctamente.';
+  await loadRequests();
+ }catch(e){
+  $('adminMessage').textContent='No se pudo procesar la solicitud: '+(e.message||'Error desconocido');
+  buttons.forEach(b=>b.disabled=false);
+ }
+}
+let registeredUsersCache=[];
+async function callUserManagement(payload){
+ const {data:sessionData,error:sessionError}=await supabaseClient.auth.getSession();
+ if(sessionError)throw sessionError;
+ const token=sessionData?.session?.access_token;
+ if(!token)throw new Error('Tu sesión no está disponible. Vuelve a iniciar sesión.');
+ const response=await fetch(`${SUPABASE_URL}/functions/v1/manage-pokedex-users`,{
+  method:'POST',
+  headers:{'Content-Type':'application/json','apikey':SUPABASE_ANON_KEY,'Authorization':`Bearer ${token}`},
+  body:JSON.stringify(payload)
+ });
+ const result=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(result?.error||`La función respondió con HTTP ${response.status}.`);
+ if(!result?.success)throw new Error(result?.error||'No se pudo completar la operación.');
+ return result;
+}
+async function loadRegisteredUsers(){
+ if(!isAdmin)return;
+ $('usersMessage').textContent='Consultando usuarios registrados...';
+ $('refreshUsers').disabled=true;
+ try{
+  const result=await callUserManagement({action:'list'});
+  registeredUsersCache=Array.isArray(result.users)?result.users:[];
+  renderRegisteredUsers();
+ }catch(e){
+  $('usersMessage').textContent='No se pudieron cargar los usuarios: '+(e.message||'Error desconocido');
+ }finally{$('refreshUsers').disabled=false}
+}
+function renderRegisteredUsers(){
+ const list=$('registeredUsersList');list.innerHTML='';
+ const term=$('userSearch').value.trim().toLowerCase();
+ const visible=registeredUsersCache.filter(u=>`${u.username||''} ${u.email||''}`.toLowerCase().includes(term));
+ $('usersMessage').textContent=`Mostrando ${visible.length} de ${registeredUsersCache.length} cuenta(s).`;
+ if(!visible.length){const empty=document.createElement('div');empty.className='empty';empty.textContent=registeredUsersCache.length?'No hay usuarios que coincidan con la búsqueda.':'Todavía no hay usuarios registrados.';list.append(empty);return}
+ visible.forEach(u=>{
+  const card=document.createElement('div');card.className='user-card';
+  const top=document.createElement('div');top.className='row';
+  const title=document.createElement('strong');title.textContent=u.username||'Sin nombre de usuario';
+  const status=document.createElement('span');status.className='status-pill '+(u.suspended?'user-suspended':'user-active');status.textContent=u.is_admin?'Administrador':(u.suspended?'Suspendido':'Activo');
+  top.append(title,status);
+  const email=document.createElement('div');email.className='small muted';email.textContent=u.email||'Sin correo disponible';
+  const meta=document.createElement('div');meta.className='request-meta small muted';
+  const created=document.createElement('span');created.textContent='Registrado: '+(u.created_at?new Date(u.created_at).toLocaleString('es-PE'):'No disponible');meta.append(created);
+  if(u.banned_until){const ban=document.createElement('span');ban.textContent='Bloqueo hasta: '+new Date(u.banned_until).toLocaleString('es-PE');meta.append(ban)}
+  card.append(top,email,meta);
+  if(u.is_admin){const note=document.createElement('div');note.className='small muted';note.style.marginTop='8px';note.textContent='La cuenta administradora está protegida y no se puede suspender desde este panel.';card.append(note)}
+  else{
+   const actions=document.createElement('div');actions.className='user-actions';
+   const toggle=document.createElement('button');toggle.type='button';toggle.className=u.suspended?'success-button':'danger-button';toggle.textContent=u.suspended?'Reactivar acceso':'Suspender acceso';toggle.onclick=()=>changeUserStatus(u.id,u.username,u.suspended?'activate':'suspend');
+   const remove=document.createElement('button');remove.type='button';remove.className='danger-button';remove.textContent='Eliminar usuario';remove.onclick=()=>deleteRegisteredUser(u);
+   actions.append(toggle,remove);card.append(actions);
+  }
+  list.append(card);
+ });
+}
+
+async function deleteRegisteredUser(u){
+  if(u.is_admin){
+    $('usersMessage').textContent='Las cuentas administradoras están protegidas.';
+    return;
+  }
+
+  const identity=(u.username||'este usuario')+' ('+(u.email||'sin correo')+')';
+  const confirmed=confirm(
+    'ATENCIÓN: esta acción es permanente.\n\n'+
+    'Se eliminará la cuenta de '+identity+', sus Pokémon capturados, su perfil y las solicitudes de registro asociadas.\n\n'+
+    '¿Deseas continuar?'
+  );
+  if(!confirmed)return;
+
+  $('usersMessage').textContent='Eliminando cuenta...';
+  const buttons=$('registeredUsersList').querySelectorAll('button');
+  buttons.forEach(b=>b.disabled=true);
+
+  try{
+    const result=await callUserManagement({action:'delete',user_id:u.id});
+    $('usersMessage').textContent=result.message||'Usuario eliminado correctamente.';
+    await loadRegisteredUsers();
+    await loadRequests();
+  }catch(e){
+    $('usersMessage').textContent='No se pudo completar la eliminación: '+(e.message||'Error desconocido')+
+      '. Si la función indica que la cuenta ya fue eliminada pero faltó limpiar datos, será necesario revisar esos registros.';
+    buttons.forEach(b=>b.disabled=false);
+  }
+}
+
+async function changeUserStatus(userId,username,action){
+ const verb=action==='suspend'?'suspender':'reactivar';
+ if(!confirm(`¿Confirmas que deseas ${verb} el acceso de ${username}?`))return;
+ $('usersMessage').textContent=action==='suspend'?'Suspendiendo acceso...':'Reactivando acceso...';
+ const buttons=$('registeredUsersList').querySelectorAll('button');buttons.forEach(b=>b.disabled=true);
+ try{
+  const result=await callUserManagement({action,user_id:userId});
+  $('usersMessage').textContent=result.message||'Estado actualizado.';
+  await loadRegisteredUsers();
+ }catch(e){
+  $('usersMessage').textContent='No se pudo actualizar la cuenta: '+(e.message||'Error desconocido');
+  buttons.forEach(b=>b.disabled=false);
+ }
+}
+
+
+async function initAdmin(){
+  if(!window.supabase){$('adminMessage').textContent='No se pudo cargar Supabase.';return;}
+  supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+  const {data,error}=await supabaseClient.auth.getSession();
+  if(error||!data?.session){
+    $('adminMessage').textContent='No hay una sesión activa. Inicia sesión primero desde la Pokédex.';
+    return;
+  }
+  user=data.session.user;
+  const {data:adminRecord,error:adminError}=await supabaseClient.from('pokedex_admins').select('user_id').eq('user_id',user.id).maybeSingle();
+  if(adminError){
+    $('adminMessage').textContent='No se pudo verificar el administrador: '+adminError.message;
+    return;
+  }
+  if(!adminRecord){
+    $('adminMessage').textContent='Acceso denegado. Esta cuenta no tiene permisos de administrador.';
+    $('requestList').innerHTML='';
+    $('registeredUsersList').innerHTML='';
+    return;
+  }
+  isAdmin=true;
+  $('adminMessage').textContent='Administrador verificado. Cargando solicitudes...';
+  await loadRequests();
+  await loadRegisteredUsers();
+}
+$('refreshRequests').onclick=loadRequests;
+$('refreshUsers').onclick=loadRegisteredUsers;
+$('userSearch').oninput=renderRegisteredUsers;
+document.querySelectorAll('[data-admin-filter]').forEach(btn=>btn.addEventListener('click',()=>setAdminRequestFilter(btn.dataset.adminFilter)));
+$('backToPokedex').onclick=()=>window.location.href='index.html';
+$('adminSignOut').onclick=async()=>{
+  if(supabaseClient)await supabaseClient.auth.signOut();
+  window.location.href='index.html';
+};
+initAdmin();
+
+</script>
+</body>
+</html>
