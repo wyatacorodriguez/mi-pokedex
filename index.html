@@ -144,10 +144,21 @@ function selected(){
  return all.filter(p=>(generation==='all'||(p.id>=ranges[generation][0]&&p.id<=ranges[generation][1]))&&(!q||p.name.includes(q)||String(p.id).padStart(3,'0').includes(q)));
 }
 function stats(){
- const n=caught.size,v=seen.size;
- $('total').textContent=386;$('seen').textContent=v;$('caught').textContent=n;$('unseen').textContent=386-v;
- $('pct').textContent=(n/386*100).toFixed(1)+'%';$('progress').style.width=(n/386*100)+'%';
- $('seenPct').textContent=(v/386*100).toFixed(1)+'%';$('seenProgress').style.width=(v/386*100)+'%';
+ const scope=all.filter(p=>generation==='all'||(p.id>=ranges[generation][0]&&p.id<=ranges[generation][1]));
+ const total=scope.length;
+ const n=scope.filter(p=>caught.has(p.id)).length;
+ const v=scope.filter(p=>seen.has(p.id)||caught.has(p.id)).length;
+ const unseen=Math.max(0,total-v);
+ $('total').textContent=total;
+ $('seen').textContent=v;
+ $('caught').textContent=n;
+ $('unseen').textContent=unseen;
+ const caughtPct=total?(n/total*100):0;
+ const seenPct=total?(v/total*100):0;
+ $('pct').textContent=caughtPct.toFixed(1)+'%';
+ $('progress').style.width=caughtPct+'%';
+ $('seenPct').textContent=seenPct.toFixed(1)+'%';
+ $('seenProgress').style.width=seenPct+'%';
 }
 
 function makeRow(p,withCheck){
