@@ -62,8 +62,16 @@ label.field{display:block;font-size:13px;font-weight:650;margin:10px 0 5px}
 <p class="muted small">Inicia sesión para consultar y sincronizar tus capturas desde todos tus dispositivos.</p>
 <label class="field" for="email">Correo electrónico</label><input id="email" type="email" autocomplete="email" placeholder="tu@correo.com">
 <label class="field" for="password">Contraseña</label><input id="password" type="password" autocomplete="current-password" placeholder="Mínimo 6 caracteres">
-<div class="auth-actions"><button id="signIn" class="primary">Iniciar sesión</button><button id="signUp" class="secondary">Crear cuenta</button></div>
+<div class="auth-actions"><button id="signIn" class="primary" type="button">Iniciar sesión</button><button id="forgotPassword" class="secondary" type="button">Olvidé mi contraseña</button></div>
 <div id="authMessage" class="small muted" aria-live="polite"></div>
+</section>
+<section id="resetPanel" class="panel auth hidden">
+<h2>Crear una contraseña nueva</h2>
+<p class="muted small">Escribe tu nueva contraseña para recuperar el acceso a tu cuenta Pokédex.</p>
+<label class="field" for="newPassword">Nueva contraseña</label><input id="newPassword" type="password" autocomplete="new-password" placeholder="Mínimo 6 caracteres">
+<label class="field" for="confirmNewPassword">Confirmar contraseña</label><input id="confirmNewPassword" type="password" autocomplete="new-password" placeholder="Repite tu nueva contraseña">
+<div class="auth-actions"><button id="saveNewPassword" class="primary" type="button">Guardar contraseña</button></div>
+<div id="resetMessage" class="small muted" aria-live="polite"></div>
 </section>
 <section id="appPanel" class="hidden">
 <div class="panel">
@@ -97,7 +105,7 @@ const SUPABASE_URL = "https://ksnhiydfinoakatlmlnx.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_RNRTQk9GW4AG7GPuhiWIVg_589mxVrd";
 const $ = id => document.getElementById(id);
 const ranges={1:[1,151],2:[152,251],3:[252,386]};
-let supabaseClient=null,user=null,all=[],caught=new Set(),generation='all',channel=null;
+let supabaseClient=null,user=null,all=[],caught=new Set(),generation='all',channel=null,recoveryMode=false;
 function message(t){$('message').textContent=t}
 function authMessage(t){$('authMessage').textContent=t}
 function setSync(t){$('syncStatus').textContent=t}
@@ -196,16 +204,65 @@ async function enterApp(session){
  try{await loadPokemon();await loadCaptures();subscribe();message('Pokédex lista. Marca en la primera columna: las listas de atrapados y sin capturar se actualizan solas.')}
  catch(e){message('No se pudo cargar la información: '+e.message);setSync('Revisar configuración')}
 }
+function showRecoveryForm(){
+ recoveryMode=true;
+ $('authPanel').classList.add('hidden');
+ $('appPanel').classList.add('hidden');
+ $('resetPanel').classList.remove('hidden');
+ $('resetMessage').textContent='Enlace de recuperación reconocido. Elige una contraseña nueva.';
+}
+function showLoginForm(){
+ $('resetPanel').classList.add('hidden');
+ $('appPanel').classList.add('hidden');
+ $('authPanel').classList.remove('hidden');
+}
 async function init(){
- if(!readyConfig()){authMessage('Configura SUPABASE_URL y SUPABASE_ANON_KEY.');$('signIn').disabled=true;$('signUp').disabled=true;return}
+ if(!readyConfig()){authMessage('Configura SUPABASE_URL y SUPABASE_ANON_KEY.');$('signIn').disabled=true;$('forgotPassword').disabled=true;return}
  if(!window.supabase){authMessage('No se pudo cargar Supabase. Revisa tu conexión.');return}
+ recoveryMode=/type=recovery/.test(window.location.hash)||new URLSearchParams(window.location.search).get('type')==='recovery';
  supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+ supabaseClient.auth.onAuthStateChange((event,s)=>{
+  if(event==='PASSWORD_RECOVERY'){showRecoveryForm();return}
+  if(recoveryMode)return;
+  if(s&&!user)enterApp(s);
+  else if(!s){user=null;$('appPanel').classList.add('hidden');$('resetPanel').classList.add('hidden');$('authPanel').classList.remove('hidden')}
+ });
  const {data:{session}}=await supabaseClient.auth.getSession();
- supabaseClient.auth.onAuthStateChange((_event,s)=>{if(s&&!user)enterApp(s);else if(!s){user=null;$('appPanel').classList.add('hidden');$('authPanel').classList.remove('hidden')}});
+ if(recoveryMode){showRecoveryForm();return}
  if(session)await enterApp(session);
 }
-$('signIn').onclick=async()=>{authMessage('');let {error}=await supabaseClient.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)authMessage(error.message)};
-$('signUp').onclick=async()=>{authMessage('');let {data,error}=await supabaseClient.auth.signUp({email:$('email').value.trim(),password:$('password').value});if(error)authMessage(error.message);else authMessage(data.session?'Cuenta creada. ¡Bienvenida!':'Cuenta creada. Revisa tu correo para confirmar la cuenta y luego inicia sesión.')};
+$('signIn').onclick=async()=>{
+ authMessage('');
+ const {error}=await supabaseClient.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});
+ if(error)authMessage(error.message);
+};
+$('forgotPassword').onclick=async()=>{
+ authMessage('');
+ const email=$('email').value.trim();
+ if(!email){authMessage('Escribe primero el correo asociado a tu cuenta.');$('email').focus();return}
+ $('forgotPassword').disabled=true;
+ const redirectTo=window.location.origin+window.location.pathname;
+ const {error}=await supabaseClient.auth.resetPasswordForEmail(email,{redirectTo});
+ $('forgotPassword').disabled=false;
+ if(error)authMessage('No se pudo enviar la solicitud: '+error.message);
+ else authMessage('Si existe una cuenta con ese correo, recibirás un enlace para crear una contraseña nueva. Revisa también Spam o Correo no deseado.');
+};
+$('saveNewPassword').onclick=async()=>{
+ $('resetMessage').textContent='';
+ const password=$('newPassword').value;
+ const confirmation=$('confirmNewPassword').value;
+ if(password.length<6){$('resetMessage').textContent='La contraseña debe tener al menos 6 caracteres.';return}
+ if(password!==confirmation){$('resetMessage').textContent='Las contraseñas no coinciden.';return}
+ $('saveNewPassword').disabled=true;
+ const {error}=await supabaseClient.auth.updateUser({password});
+ $('saveNewPassword').disabled=false;
+ if(error){$('resetMessage').textContent='No se pudo actualizar la contraseña: '+error.message;return}
+ recoveryMode=false;
+ await supabaseClient.auth.signOut();
+ $('newPassword').value='';$('confirmNewPassword').value='';
+ showLoginForm();
+ authMessage('¡Contraseña actualizada! Ya puedes iniciar sesión con tu nueva contraseña.');
+};
 $('signOut').onclick=async()=>{if(channel)await supabaseClient.removeChannel(channel);await supabaseClient.auth.signOut();user=null;caught.clear()};
 $('search').oninput=render;$('clear').onclick=()=>{$('search').value='';render()};
 document.querySelectorAll('[data-gen]').forEach(b=>b.onclick=()=>{generation=b.dataset.gen;document.querySelectorAll('[data-gen]').forEach(x=>x.classList.toggle('active',x===b));render()});
