@@ -94,7 +94,7 @@ label.field{display:block;font-size:13px;font-weight:650;margin:10px 0 5px}
 </section>
 <section id="appPanel" class="hidden">
 <div class="panel">
-<div class="row"><div><strong>Mi progreso</strong><div class="small muted" id="userEmail"></div></div><div class="row"><span id="syncStatus" class="small muted">Conectando...</span><button id="openAdminPanel" class="secondary hidden" type="button">Administración ↗</button><button id="signOut" class="secondary">Cerrar sesión</button></div></div>
+<div class="row"><div><strong>Mi progreso</strong><div class="small muted" id="userEmail"></div></div><div class="row"><span id="syncStatus" class="small muted">Conectando...</span><a id="openAdminPanel" class="secondary hidden" href="admin.html" style="text-decoration:none;color:inherit;display:inline-block">Administración</a><button id="signOut" class="secondary">Cerrar sesión</button></div></div>
 <div class="stats" style="margin:14px 0 10px">
 <div class="stat"><strong id="total">386</strong><span class="small muted">Total</span></div>
 <div class="stat"><strong id="caught">0</strong><span class="small muted">Atrapados</span></div>
@@ -276,7 +276,7 @@ recoveryMode = ['recovery', 'invite'].includes(linkType); supabaseClient=window.
  if(recoveryMode){showRecoveryForm();return}
  if(session)await enterApp(session);
 }
-$('openAdminPanel').onclick=()=>window.open('admin.html','_blank','noopener');
+
 $('showRequest').onclick=()=>{showOnlyAuthPanel('requestPanel');$('requestMessage').textContent='';};
 $('backToLogin').onclick=()=>{showOnlyAuthPanel('authPanel');};
 $('sendRequest').onclick=submitRegistrationRequest;
